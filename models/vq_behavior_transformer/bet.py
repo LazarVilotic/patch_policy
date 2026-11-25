@@ -79,8 +79,11 @@ class BehaviorTransformer(nn.Module):
         gamma: float = 2.0,
         obs_window_size: int = 10,
         act_window_size: int = 10,
+        trunk_bf16: bool = False,
     ):
         super().__init__()
+        # Run the GPT trunk under bfloat16 autocast (heads, VQ-VAE and losses stay in fp32).
+        self._trunk_bf16 = trunk_bf16
         self._obs_dim = obs_dim
         self._act_dim = act_dim
         self._goal_dim = goal_dim
@@ -233,7 +236,10 @@ class BehaviorTransformer(nn.Module):
         else:
             raise NotImplementedError
 
-        gpt_output = self._gpt_model(gpt_input)  # N, T, n_embd
+        with torch.autocast(device_type=gpt_input.device.type, dtype=torch.bfloat16,
+                            enabled=self._trunk_bf16):
+            gpt_output = self._gpt_model(gpt_input)  # N, T, n_embd
+        gpt_output = gpt_output.float()
 
         cbet_logits, cbet_offsets = self._forward_heads(gpt_output)
         predicted_action, decoded_action, sampled_centers, sampled_offsets = (
