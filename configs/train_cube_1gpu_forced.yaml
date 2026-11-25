@@ -1,0 +1,20 @@
+# train_cube_1gpu plus the forced changes needed on this machine (NVIDIA GB10, 121 GiB unified memory,
+# ~150 GPU-h budget). Used identically for every Part 3 run (R1-R5). Reasons and measurements: notes/.
+#  - dataset.prefetch=false: keep raw frames on disk; prefetching all 81,610 float32 frames (~49 GB,
+#    briefly twice because train_policy.py instantiates the dataset at :183 and :277) plus features
+#    would exceed memory. Same data, same results.
+#  - model.trunk_bf16=true: GPT trunk under bfloat16 autocast (with the fused attention in gpt.py,
+#    ~2.1x faster per step). Encoder, heads, VQ-VAE and losses stay fp32.
+#  - epochs=40 (was 200): a 200-epoch DINOv2 run costs ~101 GPU-h on GB10 (~49 GPU-h even after
+#    the two changes above); 40 epochs keeps R1-R5 within the budget with ~17 GPU-h reserve.
+defaults:
+  - train_cube_1gpu
+  - _self_
+
+epochs: 40
+
+dataset:
+  prefetch: false
+
+model:
+  trunk_bf16: true
