@@ -1,0 +1,13 @@
+# LeVJEPA-1.5-Large, Mode A: every frame is encoded as a clip of one frame (Part 1, Q6: I1).
+# Paths come from the environment (scripts/env.sh): the LeVJEPA checkout pinned at a748e0f and the
+# released model.safetensors. Neither is in this repo (CC BY-NC 4.0).
+_target_: models.encoder.levjepa.LeVJEPAEncoder
+checkpoint: ${oc.env:LEVJEPA_CKPT}
+levjepa_repo: ${oc.env:LEVJEPA_REPO}
+mode: A
+use_cls: false
+output_dim: 1024
+n_patches: 196
+# Stored/returned tokens in float16: float32 features would not fit in host memory (Part 1, Q6).
+# Needs model.trunk_bf16=true (as in train_cube_1gpu_forced): the trunk's autocast takes fp16 inputs.
+output_dtype: float16

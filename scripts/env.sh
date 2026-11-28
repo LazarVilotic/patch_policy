@@ -6,4 +6,6 @@ conda activate ~/lazar_zadatak/.env
 export MUJOCO_GL=egl                          # headless rendering
 export HF_HOME=~/lazar_zadatak/.hf_cache      # keep Hugging Face downloads inside the project
 export WANDB_MODE=offline                     # log locally, no wandb account needed
+export LEVJEPA_REPO=~/lazar_zadatak/LeVJEPA   # LeVJEPA checkout @ a748e0f (configs/encoder/levjepa_*.yaml)
+export LEVJEPA_CKPT=~/lazar_zadatak/checkpoints/LeVJEPA-1.5-Large/model.safetensors
 cd ~/lazar_zadatak/patch_policy
