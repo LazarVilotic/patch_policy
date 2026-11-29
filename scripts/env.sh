@@ -8,4 +8,5 @@ export HF_HOME=~/lazar_zadatak/.hf_cache      # keep Hugging Face downloads insi
 export WANDB_MODE=offline                     # log locally, no wandb account needed
 export LEVJEPA_REPO=~/lazar_zadatak/LeVJEPA   # LeVJEPA checkout @ a748e0f (configs/encoder/levjepa_*.yaml)
 export LEVJEPA_CKPT=~/lazar_zadatak/checkpoints/LeVJEPA-1.5-Large/model.safetensors
+export LEVJEPA_STATS=~/lazar_zadatak/checkpoints/levjepa_token_stats  # token_stats (levjepa_token_stats.py)
 cd ~/lazar_zadatak/patch_policy
