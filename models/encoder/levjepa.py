@@ -13,8 +13,17 @@ Modes (Part 1, Q6):
      precompute, on-the-fly encoding and rollout give the same tokens with no change outside the
      wrapper. With one frame, causality makes this exactly what the model saw as the first frame of
      every pretraining clip.
-  B  (not implemented yet) the tokens of frame t are the last-frame tokens of a causal clip of
-     clip_len frames, clip_stride apart, ending at t (I2).
+  B  the tokens of frame t are the last-frame tokens of the causal clip
+         o_{t - s(K-1)}, ..., o_{t - s}, o_t      (K = clip_len, s = clip_stride; I2),
+     keeping only frames >= 0, so the clip is shorter at an episode start. The same rule is applied
+     by the two entry points that need history:
+       encode_episode(frames)  precompute: all frames of one episode, time on dim 0;
+       encode_step(obs)        rollout: the newest frame of every env; the wrapper keeps the last
+                               s(K-1)+1 frames per env and reset_history() clears them when the
+                               envs are reset.
+     forward() refuses to run in Mode B: the on-the-fly path (precompute_embeddings=false) only ever
+     sees W frames, which cannot give the same tokens (Part 1, Q3/Q4).
+     In Mode A, encode_episode / encode_step are forward, and reset_history does nothing.
 
 The LeVJEPA code and weights are CC BY-NC 4.0, so they are not copied into this repo: `levjepa_repo`
 points at a checkout of the LeVJEPA repository and `checkpoint` at model.safetensors.
@@ -43,6 +52,11 @@ def _legacy_module(levjepa_repo):
     return legacy_encoder
 
 
+def clip_indices(t, clip_len, clip_stride):
+    """Mode B rule: frame indices of the clip whose last frame is t, oldest first."""
+    return [t - clip_stride * i for i in reversed(range(clip_len)) if t - clip_stride * i >= 0]
+
+
 class LeVJEPAEncoder(nn.Module):
     def __init__(
         self,
@@ -55,23 +69,28 @@ class LeVJEPAEncoder(nn.Module):
         output_dim=1024,
         n_patches=196,
         output_dtype="float32",
+        clip_len=8,
+        clip_stride=3,
+        clips_per_batch=32,
         **_,
     ):
         """checkpoint: path to model.safetensors (None builds random weights, for tests only).
         output_dim / n_patches are the values the trunk is built with (configs/encoder/*.yaml ->
         model.obs_dim / model.n_patches); they are checked against the model here.
-        output_dtype: dtype of the tokens forward() returns. The configs use float16: precompute keeps
-        the tokens of every frame in host memory, and in float32 LeVJEPA's (196 x 1024 per frame)
-        peak at ~125 GB, above the 121 GiB of the machine (Part 1, Q6). The encoder itself runs in
-        float32; the trunk runs under bfloat16 autocast (trunk_bf16), which rounds its inputs more
-        coarsely than float16 does, so nothing the trunk sees is lost. Tokens stay far below the
-        float16 limit (65504; max |token| ~26, see T3)."""
+        output_dtype: dtype of the tokens returned. The configs use float16: precompute keeps the
+        tokens of every frame in host memory, and in float32 LeVJEPA's (196 x 1024 per frame) peak at
+        ~125 GB, above the 121 GiB of the machine (Part 1, Q6). The encoder itself runs in float32;
+        the trunk runs under bfloat16 autocast (trunk_bf16), which rounds its inputs more coarsely
+        than float16 does. Tokens stay far below the float16 limit (65504; max |token| ~26, see T3).
+        clip_len / clip_stride: Mode B clip (K, s). clips_per_batch: Mode B precompute batch size."""
         super().__init__()
+        if mode not in ("A", "B"):
+            raise ValueError(f"mode must be 'A' or 'B', got {mode!r}")
         if output_dtype not in ("float32", "float16"):
             raise ValueError(f"output_dtype must be float32 or float16, got {output_dtype!r}")
+        if mode == "B" and not (1 <= clip_len <= num_frames and clip_stride >= 1):
+            raise ValueError(f"Mode B needs 1 <= clip_len <= {num_frames} and clip_stride >= 1")
         self.output_dtype = getattr(torch, output_dtype)
-        if mode != "A":
-            raise NotImplementedError(f"mode {mode!r}: only Mode A is implemented so far")
         legacy = _legacy_module(levjepa_repo)
         # attn_mode is not stored in the weights: "full" would load without error and give worse
         # features (LeVJEPA README), so it is set explicitly and checked.
@@ -86,6 +105,8 @@ class LeVJEPAEncoder(nn.Module):
 
         self.mode = mode
         self.use_cls = use_cls
+        self.clip_len, self.clip_stride, self.clips_per_batch = clip_len, clip_stride, clips_per_batch
+        self.history_len = clip_stride * (clip_len - 1) + 1 if mode == "B" else 1
         self.emb_dim = self.output_dim = vit.embed_dim
         self.patch_size = vit.patch_size
         self.latent_ndim = 2
@@ -95,6 +116,7 @@ class LeVJEPAEncoder(nn.Module):
                              f"encoder gives {self.emb_dim} x {self.n_patches} (use_cls={use_cls})")
         self.register_buffer("mean", torch.tensor(IMAGENET_MEAN).view(3, 1, 1), persistent=False)
         self.register_buffer("std", torch.tensor(IMAGENET_STD).view(3, 1, 1), persistent=False)
+        self._history = []  # Mode B rollout: last history_len frames, each (N, C, H, W)
         self.eval()
 
     def train(self, mode=True):
@@ -102,6 +124,8 @@ class LeVJEPAEncoder(nn.Module):
         super().train(mode)
         self.encoder.eval()
         return self
+
+    # ------------------------------------------------------------------ building blocks
 
     def normalize(self, x):
         """[0, 1] images -> ImageNet-normalised. The only place normalisation happens."""
@@ -111,19 +135,74 @@ class LeVJEPAEncoder(nn.Module):
         return (x - self.mean) / self.std
 
     def encode_clip(self, clip):
-        """clip (B, T, C, H, W) in [0, 1] -> cls (B, E) over the whole clip, patches (B, T, 196, E)."""
+        """clip (B, T, C, H, W) in [0, 1] -> cls (B, E) over the whole clip, patches (B, T, 196, E),
+        in float32."""
         if clip.ndim != 5 or clip.shape[-3] != 3:
             raise ValueError(f"expected a clip (B, T, 3, H, W), got {tuple(clip.shape)}")
         cls, patches, _ = self.encoder(self.normalize(clip))
         return cls, patches
 
-    def forward(self, x):
-        """x [..., C, H, W] in [0, 1] -> [..., n_patches, E] in output_dtype; every leading index is
-        its own image."""
-        prefix = x.shape[:-3]
-        clip = x.reshape(-1, 1, *x.shape[-3:])  # Mode A: each image is a clip of one frame
-        cls, patches = self.encode_clip(clip)
-        tokens = patches[:, 0]  # (N, 196, E)
-        if self.use_cls:  # with one frame the clip [cls] is a per-frame token too
+    def _last_frame_tokens(self, clips):
+        """clips (B, L, C, H, W) -> tokens of the last frame (B, n_patches, E), float32."""
+        cls, patches = self.encode_clip(clips)
+        tokens = patches[:, -1]
+        if self.use_cls:  # the clip [cls] only sees frames <= t, so it is a valid token for step t
             tokens = torch.cat([cls[:, None], tokens], dim=1)
+        return tokens
+
+    # ------------------------------------------------------------------ entry points
+
+    def forward(self, x):
+        """Mode A: x [..., C, H, W] in [0, 1] -> [..., n_patches, E] in output_dtype; every leading
+        index is its own image."""
+        if self.mode == "B":
+            raise RuntimeError("LeVJEPA Mode B tokens depend on the frame history: use encode_episode "
+                               "(precompute_embeddings=true) and encode_step (rollout), not forward")
+        prefix = x.shape[:-3]
+        tokens = self._last_frame_tokens(x.reshape(-1, 1, *x.shape[-3:]))  # each image: 1-frame clip
         return tokens.reshape(*prefix, *tokens.shape[1:]).to(self.output_dtype)
+
+    def encode_episode(self, frames):
+        """Precompute: frames (T, ..., C, H, W) of one episode, time on dim 0 (train_policy passes
+        (T, V, C, H, W)) -> (T, ..., n_patches, E) in output_dtype."""
+        if self.mode == "A":
+            return self(frames)
+        T, mid = frames.shape[0], frames.shape[1:-3]
+        flat = frames.reshape(T, -1, *frames.shape[-3:])  # (T, M, C, H, W); M = views
+        M = flat.shape[1]
+        out = torch.empty(T, M, self.n_patches, self.emb_dim, dtype=self.output_dtype,
+                          device=frames.device)
+        groups = {}  # clips of equal length are batched together
+        for t in range(T):
+            groups.setdefault(len(clip_indices(t, self.clip_len, self.clip_stride)), []).append(t)
+        for ts in groups.values():
+            for i in range(0, len(ts), self.clips_per_batch):
+                chunk = ts[i:i + self.clips_per_batch]
+                idx = torch.tensor([clip_indices(t, self.clip_len, self.clip_stride) for t in chunk],
+                                   device=frames.device)              # (b, L)
+                clips = flat[idx]                                     # (b, L, M, C, H, W)
+                clips = clips.transpose(1, 2).reshape(-1, idx.shape[1], *flat.shape[-3:])
+                tokens = self._last_frame_tokens(clips)               # (b*M, P, E)
+                out[chunk] = tokens.reshape(len(chunk), M, *tokens.shape[1:]).to(self.output_dtype)
+        return out.reshape(T, *mid, *out.shape[2:])
+
+    def reset_history(self):
+        """Rollout: forget the frames of the previous episodes (call when the envs are reset)."""
+        self._history = []
+
+    def encode_step(self, obs):
+        """Rollout: obs (N, ..., C, H, W), the newest frame of each of N envs (train_policy passes
+        (N, V, C, H, W)) -> (N, ..., n_patches, E) in output_dtype, by the same rule as
+        encode_episode."""
+        if self.mode == "A":
+            return self(obs)
+        flat = obs.reshape(-1, *obs.shape[-3:])  # (N*V, C, H, W)
+        if self._history and self._history[-1].shape != flat.shape:
+            raise RuntimeError("encode_step got a different batch than the previous step: "
+                               "call reset_history() when the envs are reset")
+        self._history = (self._history + [flat])[-self.history_len:]
+        t = len(self._history) - 1  # position of the newest frame in the kept history
+        idx = clip_indices(t, self.clip_len, self.clip_stride)
+        clips = torch.stack([self._history[i] for i in idx], dim=1)  # (N*V, L, C, H, W)
+        tokens = self._last_frame_tokens(clips)
+        return tokens.reshape(*obs.shape[:-3], *tokens.shape[1:]).to(self.output_dtype)

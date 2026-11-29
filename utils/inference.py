@@ -54,11 +54,14 @@ def embed_trajectory_dataset(
         result_device = torch.device(device) if device is not None else torch.device("cpu")
         print("########## Embedding dataset on single device, save device:", result_device)
 
+        # Encoders whose tokens depend on earlier frames (LeVJEPA Mode B) encode a whole episode
+        # through encode_episode (time on dim 0); every other encoder is called as before.
+        encode = getattr(getattr(model, "module", model), "encode_episode", model)
         with eval_mode(model, no_grad=True):
             for i in tqdm(range(len(dataset)), total=len(dataset)):
                 obs, *rest = dataset[i]
                 obs = obs.to(model_device)
-                obs_enc = model(obs)
+                obs_enc = encode(obs)
                 obs_enc = obs_enc.detach().to(result_device)
 
                 if obs_only:
