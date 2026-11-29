@@ -13,3 +13,5 @@ use_cls: false
 output_dim: 1024
 n_patches: 196
 output_dtype: float16
+# Standardised with Mode B's own stats (Mode B tokens differ from Mode A's: D1, D2).
+token_stats: ${oc.env:LEVJEPA_STATS}/levjepa_modeB_stats.pt

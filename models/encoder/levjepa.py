@@ -72,6 +72,7 @@ class LeVJEPAEncoder(nn.Module):
         clip_len=8,
         clip_stride=3,
         clips_per_batch=32,
+        token_stats=None,
         **_,
     ):
         """checkpoint: path to model.safetensors (None builds random weights, for tests only).
@@ -82,7 +83,12 @@ class LeVJEPAEncoder(nn.Module):
         ~125 GB, above the 121 GiB of the machine (Part 1, Q6). The encoder itself runs in float32;
         the trunk runs under bfloat16 autocast (trunk_bf16), which rounds its inputs more coarsely
         than float16 does. Tokens stay far below the float16 limit (65504; max |token| ~26, see T3).
-        clip_len / clip_stride: Mode B clip (K, s). clips_per_batch: Mode B precompute batch size."""
+        clip_len / clip_stride: Mode B clip (K, s). clips_per_batch: Mode B precompute batch size.
+        token_stats: path to a file from scripts/tools/levjepa_token_stats.py (per-dimension mean and
+        std of this mode's patch tokens on training frames). If given, every returned token is
+        standardised, (token - mean) / std, with these fixed numbers. D1: ~98% of a LeVJEPA token is a
+        vector shared by all tokens and the per-dimension std is ~0.17 (DINOv2: ~1.7), so without it
+        the trunk would see a ~10x weaker signal than with DINOv2."""
         super().__init__()
         if mode not in ("A", "B"):
             raise ValueError(f"mode must be 'A' or 'B', got {mode!r}")
@@ -116,6 +122,15 @@ class LeVJEPAEncoder(nn.Module):
                              f"encoder gives {self.emb_dim} x {self.n_patches} (use_cls={use_cls})")
         self.register_buffer("mean", torch.tensor(IMAGENET_MEAN).view(3, 1, 1), persistent=False)
         self.register_buffer("std", torch.tensor(IMAGENET_STD).view(3, 1, 1), persistent=False)
+        self.token_stats = None
+        if token_stats is not None:
+            stats = torch.load(os.path.expanduser(token_stats), map_location="cpu")
+            if stats["mode"] != mode or stats["mean"].shape != (self.emb_dim,):
+                raise ValueError(f"token_stats {token_stats} are for mode {stats['mode']} with "
+                                 f"{tuple(stats['mean'].shape)}, not mode {mode} with ({self.emb_dim},)")
+            self.token_stats = os.path.expanduser(token_stats)
+            self.register_buffer("tok_mean", stats["mean"].float(), persistent=False)
+            self.register_buffer("tok_std", stats["std"].float().clamp_min(1e-6), persistent=False)
         self._history = []  # Mode B rollout: last history_len frames, each (N, C, H, W)
         self.eval()
 
@@ -143,11 +158,15 @@ class LeVJEPAEncoder(nn.Module):
         return cls, patches
 
     def _last_frame_tokens(self, clips):
-        """clips (B, L, C, H, W) -> tokens of the last frame (B, n_patches, E), float32."""
+        """clips (B, L, C, H, W) -> tokens of the last frame (B, n_patches, E), float32, standardised
+        if token_stats was given. Every entry point (forward, encode_episode, encode_step) goes
+        through here, so all three paths get the same tokens."""
         cls, patches = self.encode_clip(clips)
         tokens = patches[:, -1]
         if self.use_cls:  # the clip [cls] only sees frames <= t, so it is a valid token for step t
             tokens = torch.cat([cls[:, None], tokens], dim=1)
+        if self.token_stats is not None:
+            tokens = (tokens - self.tok_mean) / self.tok_std
         return tokens
 
     # ------------------------------------------------------------------ entry points

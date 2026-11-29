@@ -11,3 +11,6 @@ n_patches: 196
 # Stored/returned tokens in float16: float32 features would not fit in host memory (Part 1, Q6).
 # Needs model.trunk_bf16=true (as in train_cube_1gpu_forced): the trunk's autocast takes fp16 inputs.
 output_dtype: float16
+# Per-dimension standardisation with fixed stats from training frames (D1: ~98% of a token is a
+# shared vector, per-dimension std ~0.17 vs ~1.7 for DINOv2). scripts/tools/levjepa_token_stats.py
+token_stats: ${oc.env:LEVJEPA_STATS}/levjepa_modeA_stats.pt
