@@ -1,0 +1,15 @@
+# LeVJEPA-1.5-Large, Mode B (Part 1, Q6: I2): the tokens of frame t are the last-frame tokens of the
+# causal clip o_{t-21}, o_{t-18}, ..., o_t (clip_len K = 8 frames, clip_stride s = 3; ~1.1 s of
+# history at the 20 Hz control rate, frame spacing close to LeVJEPA's ~7.5 fps pretraining), shorter
+# at an episode start. Precompute uses encode_episode, rollout encode_step + reset_history (same
+# rule); needs precompute_embeddings=true. Paths and float16 as in levjepa_modeA.yaml.
+_target_: models.encoder.levjepa.LeVJEPAEncoder
+checkpoint: ${oc.env:LEVJEPA_CKPT}
+levjepa_repo: ${oc.env:LEVJEPA_REPO}
+mode: B
+clip_len: 8
+clip_stride: 3
+use_cls: false
+output_dim: 1024
+n_patches: 196
+output_dtype: float16

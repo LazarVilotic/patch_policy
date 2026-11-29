@@ -350,9 +350,17 @@ def main(cfg):
         videorecorder=None,
         epoch=None,
     ):
+        # Encoders whose tokens depend on earlier frames (LeVJEPA Mode B) keep a per-env frame
+        # history: encode_step adds the newest frame, reset_history clears it at env.reset. Every
+        # other encoder is called as before.
+        enc_raw = getattr(encoder, "module", encoder)
+        encode_step = getattr(enc_raw, "encode_step", None)
+        reset_history = getattr(enc_raw, "reset_history", lambda: None)
+
         def embed(enc, obs):
             obs = torch.as_tensor(obs, dtype=torch.float32, device=cfg.device)  # N V C H W
-            return einops.rearrange(enc(obs), "N V P E -> N (V P) E")
+            tokens = encode_step(obs) if encode_step is not None else enc(obs)
+            return einops.rearrange(tokens, "N V P E -> N (V P) E")
         assert num_evals % cfg.num_envs == 0, "num_evals must be multiple of num_envs"
 
         avg_reward = 0
@@ -368,6 +376,7 @@ def main(cfg):
                 videorecorder.init(enabled=True)
             obs_stack = deque(maxlen=cfg.eval_window_size)
             this_obs = env.reset(goal_idx=goal_idx)  # N V C H W
+            reset_history()  # new episodes in every env: no frames from the previous ones
             print(f"Eval on goal {goal_idx}/{num_batches}, {cfg.num_envs} episodes")
             assert (
                 this_obs.min() >= 0 and this_obs.max() <= 1
