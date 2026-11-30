@@ -79,4 +79,6 @@ def test_T3_prefix_consistency(encoder):
     scale = full.abs().max().item()
     print(f"\nT3: max |diff| between frames 0..k of the 16-frame clip and the clip truncated to k+1, "
           f"per k: {[f'{v:.1e}' for v in worst]} (largest |token| {scale:.1f})")
-    assert max(worst) <= SAME_ATOL, worst
+    # float32 round-off, relative to the token scale: different clip lengths run different kernels
+    # (on the GPU up to ~1e-4 with tokens up to ~26, i.e. ~4e-6 relative; 4e-5 on the CPU)
+    assert max(worst) <= 2e-5 * scale, worst

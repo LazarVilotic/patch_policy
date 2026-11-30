@@ -39,12 +39,15 @@ def build_policy(trunk_bf16):
     with initialize_config_dir(config_dir=CONFIG_DIR, version_base="1.2"):
         cfg = compose("train_cube_1gpu_forced", overrides=[
             "encoder=levjepa_modeA", "model.vqvae_iters=3", f"model.trunk_bf16={trunk_bf16}"])
+    from accelerate import Accelerator
+
+    device = Accelerator().device  # bet.py moves the fitted VQ-VAE to accelerate's device
     torch.manual_seed(0)
-    model = hydra.utils.instantiate(cfg.model)
+    model = hydra.utils.instantiate(cfg.model).to(device)
     W, A_w, A = cfg.window_size, cfg.action_window_size, cfg.env.act_dim
     g = torch.Generator().manual_seed(1)
-    obs = torch.randn(64, W, 196, 1024, generator=g) * 3  # LeVJEPA-like scale (|token| up to ~26)
-    act = torch.rand(64, W + A_w - 1, A, generator=g) * 2 - 1
+    obs = (torch.randn(64, W, 196, 1024, generator=g) * 3).to(device)  # LeVJEPA-like scale
+    act = (torch.rand(64, W + A_w - 1, A, generator=g) * 2 - 1).to(device)
     model.train()
     model(obs, None, act)  # epoch 0: collects action chunks for the VQ-VAE
     model.finish_epoch()   # fits it (3 iterations here)
