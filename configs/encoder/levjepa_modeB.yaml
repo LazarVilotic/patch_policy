@@ -14,4 +14,8 @@ output_dim: 1024
 n_patches: 196
 output_dtype: float16
 # Standardised with Mode B's own stats (Mode B tokens differ from Mode A's: D1, D2).
-token_stats: ${oc.env:LEVJEPA_STATS}/levjepa_modeB_stats.pt
+token_stats: ${oc.env:LEVJEPA_STATS}/levjepa_modeB_bf16_stats.pt
+# As in Mode A: bfloat16 autocast (a float32 Mode B run would take ~36 h: 2.8 s per control step),
+# precompute clips in batches of 10, the shape of a rollout step with 10 envs.
+encoder_dtype: bfloat16
+clips_per_batch: 10

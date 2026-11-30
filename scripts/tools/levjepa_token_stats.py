@@ -34,6 +34,8 @@ def main():
     ap.add_argument("--seeds", default="1,2,3")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--encoder_dtype", default="bfloat16", choices=["float32", "bfloat16"],
+                    help="must match the encoder_dtype of the config that will use these stats")
     args = ap.parse_args()
 
     env_vars = OmegaConf.create({"env_vars": OmegaConf.load("configs/env_vars/env_vars.yaml")})
@@ -52,7 +54,8 @@ def main():
     eps = rng.choice(pool, size=args.episodes, replace=False).tolist()
     print(f"{len(pool)} episodes are in the training split of seeds {args.seeds}; using {len(eps)}")
 
-    enc = LeVJEPAEncoder(os.environ["LEVJEPA_CKPT"], os.environ["LEVJEPA_REPO"], mode=args.mode).to(args.device)
+    enc = LeVJEPAEncoder(os.environ["LEVJEPA_CKPT"], os.environ["LEVJEPA_REPO"], mode=args.mode,
+                         encoder_dtype=args.encoder_dtype).to(args.device)
     E = enc.emb_dim
     total, s1, s2 = 0, torch.zeros(E, dtype=torch.float64), torch.zeros(E, dtype=torch.float64)
     with torch.no_grad():
@@ -81,7 +84,7 @@ def main():
     std = (s2 / total - mean ** 2).clamp_min(0).sqrt()
     out = {"mode": args.mode, "mean": mean.float(), "std": std.float(), "n_tokens": total,
            "episodes": eps, "frames_per_episode": args.frames_per_episode, "seeds": args.seeds,
-           "clip_len": enc.clip_len, "clip_stride": enc.clip_stride}
+           "clip_len": enc.clip_len, "clip_stride": enc.clip_stride, "encoder_dtype": args.encoder_dtype}
     os.makedirs(os.path.dirname(os.path.abspath(os.path.expanduser(args.out))), exist_ok=True)
     torch.save(out, os.path.expanduser(args.out))
     print(f"mode {args.mode}: {total:,} tokens; std per dim mean {std.mean():.3f} "

@@ -73,6 +73,7 @@ class LeVJEPAEncoder(nn.Module):
         clip_stride=3,
         clips_per_batch=32,
         token_stats=None,
+        encoder_dtype="float32",
         **_,
     ):
         """checkpoint: path to model.safetensors (None builds random weights, for tests only).
@@ -88,8 +89,16 @@ class LeVJEPAEncoder(nn.Module):
         std of this mode's patch tokens on training frames). If given, every returned token is
         standardised, (token - mean) / std, with these fixed numbers. D1: ~98% of a LeVJEPA token is a
         vector shared by all tokens and the per-dimension std is ~0.17 (DINOv2: ~1.7), so without it
-        the trunk would see a ~10x weaker signal than with DINOv2."""
+        the trunk would see a ~10x weaker signal than with DINOv2.
+        encoder_dtype: "bfloat16" runs the ViT under bfloat16 autocast (the configs do: on the GB10 a
+        Mode B control step for 10 envs takes ~1.0 s instead of ~3.1 s in float32, which would make a
+        Mode B run ~36 h). The same code path is used by precompute and rollout; clips_per_batch (10
+        in the configs, = num_envs) also batches Mode A frames, so both paths run the same shapes.
+        The token_stats file must have been computed with the same encoder_dtype."""
         super().__init__()
+        if encoder_dtype not in ("float32", "bfloat16"):
+            raise ValueError(f"encoder_dtype must be float32 or bfloat16, got {encoder_dtype!r}")
+        self.encoder_dtype = encoder_dtype
         if mode not in ("A", "B"):
             raise ValueError(f"mode must be 'A' or 'B', got {mode!r}")
         if output_dtype not in ("float32", "float16"):
@@ -125,9 +134,11 @@ class LeVJEPAEncoder(nn.Module):
         self.token_stats = None
         if token_stats is not None:
             stats = torch.load(os.path.expanduser(token_stats), map_location="cpu")
-            if stats["mode"] != mode or stats["mean"].shape != (self.emb_dim,):
-                raise ValueError(f"token_stats {token_stats} are for mode {stats['mode']} with "
-                                 f"{tuple(stats['mean'].shape)}, not mode {mode} with ({self.emb_dim},)")
+            stats_dtype = stats.get("encoder_dtype", "float32")
+            if stats["mode"] != mode or stats["mean"].shape != (self.emb_dim,) or stats_dtype != encoder_dtype:
+                raise ValueError(f"token_stats {token_stats} are for mode {stats['mode']}, "
+                                 f"{tuple(stats['mean'].shape)}, encoder_dtype {stats_dtype}; this encoder "
+                                 f"is mode {mode}, ({self.emb_dim},), encoder_dtype {encoder_dtype}")
             self.token_stats = os.path.expanduser(token_stats)
             self.register_buffer("tok_mean", stats["mean"].float(), persistent=False)
             self.register_buffer("tok_std", stats["std"].float().clamp_min(1e-6), persistent=False)
@@ -151,11 +162,14 @@ class LeVJEPAEncoder(nn.Module):
 
     def encode_clip(self, clip):
         """clip (B, T, C, H, W) in [0, 1] -> cls (B, E) over the whole clip, patches (B, T, 196, E),
-        in float32."""
+        returned in float32 (computed under bfloat16 autocast if encoder_dtype is bfloat16)."""
         if clip.ndim != 5 or clip.shape[-3] != 3:
             raise ValueError(f"expected a clip (B, T, 3, H, W), got {tuple(clip.shape)}")
-        cls, patches, _ = self.encoder(self.normalize(clip))
-        return cls, patches
+        x = self.normalize(clip)
+        with torch.autocast(device_type=x.device.type, dtype=torch.bfloat16,
+                            enabled=self.encoder_dtype == "bfloat16"):
+            cls, patches, _ = self.encoder(x)
+        return cls.float(), patches.float()
 
     def _last_frame_tokens(self, clips):
         """clips (B, L, C, H, W) -> tokens of the last frame (B, n_patches, E), float32, standardised
@@ -169,6 +183,21 @@ class LeVJEPAEncoder(nn.Module):
             tokens = (tokens - self.tok_mean) / self.tok_std
         return tokens
 
+    def _encode_batched(self, clips):
+        """clips (n, L, C, H, W) -> last-frame tokens (n, n_patches, E). The ViT always gets exactly
+        clips_per_batch clips: the last batch is padded with copies of its last clip and the extra
+        outputs are dropped. With bfloat16 the result for a clip depends on the batch shape (kernel
+        choice), not on the other clips in it, so equal shapes make precompute and rollout (10 envs)
+        give the same tokens."""
+        B, out = self.clips_per_batch, []
+        for i in range(0, len(clips), B):
+            chunk = clips[i:i + B]
+            n = len(chunk)
+            if n < B:
+                chunk = torch.cat([chunk, chunk[-1:].expand(B - n, *chunk.shape[1:])])
+            out.append(self._last_frame_tokens(chunk)[:n])
+        return torch.cat(out)
+
     # ------------------------------------------------------------------ entry points
 
     def forward(self, x):
@@ -178,7 +207,7 @@ class LeVJEPAEncoder(nn.Module):
             raise RuntimeError("LeVJEPA Mode B tokens depend on the frame history: use encode_episode "
                                "(precompute_embeddings=true) and encode_step (rollout), not forward")
         prefix = x.shape[:-3]
-        tokens = self._last_frame_tokens(x.reshape(-1, 1, *x.shape[-3:]))  # each image: 1-frame clip
+        tokens = self._encode_batched(x.reshape(-1, 1, *x.shape[-3:]))  # each image: a 1-frame clip
         return tokens.reshape(*prefix, *tokens.shape[1:]).to(self.output_dtype)
 
     def encode_episode(self, frames):
@@ -201,7 +230,7 @@ class LeVJEPAEncoder(nn.Module):
                                    device=frames.device)              # (b, L)
                 clips = flat[idx]                                     # (b, L, M, C, H, W)
                 clips = clips.transpose(1, 2).reshape(-1, idx.shape[1], *flat.shape[-3:])
-                tokens = self._last_frame_tokens(clips)               # (b*M, P, E)
+                tokens = self._encode_batched(clips)                  # (b*M, P, E)
                 out[chunk] = tokens.reshape(len(chunk), M, *tokens.shape[1:]).to(self.output_dtype)
         return out.reshape(T, *mid, *out.shape[2:])
 
@@ -223,5 +252,5 @@ class LeVJEPAEncoder(nn.Module):
         t = len(self._history) - 1  # position of the newest frame in the kept history
         idx = clip_indices(t, self.clip_len, self.clip_stride)
         clips = torch.stack([self._history[i] for i in idx], dim=1)  # (N*V, L, C, H, W)
-        tokens = self._last_frame_tokens(clips)
+        tokens = self._encode_batched(clips)
         return tokens.reshape(*obs.shape[:-3], *tokens.shape[1:]).to(self.output_dtype)
