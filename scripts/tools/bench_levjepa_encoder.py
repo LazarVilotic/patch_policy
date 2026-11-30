@@ -37,17 +37,21 @@ def main():
     ap.add_argument("--envs", type=int, default=10)
     ap.add_argument("--episode_len", type=int, default=165)
     ap.add_argument("--reps", type=int, default=10)
+    ap.add_argument("--encoder_dtype", default="bfloat16", choices=["float32", "bfloat16"])
+    ap.add_argument("--clips_per_batch", type=int, default=10)
     args = ap.parse_args()
     dev = torch.device("cuda")
     print(f"GPU: {torch.cuda.get_device_name()}  torch {torch.__version__}  "
-          f"tf32 matmul {torch.backends.cuda.matmul.allow_tf32}")
+          f"tf32 matmul {torch.backends.cuda.matmul.allow_tf32}  encoder_dtype {args.encoder_dtype}  "
+          f"clips_per_batch {args.clips_per_batch}")
     ckpt, repo = os.environ["LEVJEPA_CKPT"], os.environ["LEVJEPA_REPO"]
     g = torch.Generator().manual_seed(0)
     step_obs = torch.rand(args.envs, 1, 3, 224, 224, generator=g).to(dev)          # N V C H W
     episode = torch.rand(args.episode_len, 1, 3, 224, 224, generator=g).to(dev)    # T V C H W
     results = {}
     for mode in ("A", "B"):
-        enc = LeVJEPAEncoder(ckpt, repo, mode=mode, output_dtype="float16").to(dev)
+        enc = LeVJEPAEncoder(ckpt, repo, mode=mode, output_dtype="float16", encoder_dtype=args.encoder_dtype,
+                             clips_per_batch=args.clips_per_batch).to(dev)
         with torch.no_grad():
             enc.reset_history()
             for _ in range(enc.history_len):  # fill the history: steady state, full clips

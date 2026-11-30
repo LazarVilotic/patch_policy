@@ -13,4 +13,8 @@ n_patches: 196
 output_dtype: float16
 # Per-dimension standardisation with fixed stats from training frames (D1: ~98% of a token is a
 # shared vector, per-dimension std ~0.17 vs ~1.7 for DINOv2). scripts/tools/levjepa_token_stats.py
-token_stats: ${oc.env:LEVJEPA_STATS}/levjepa_modeA_stats.pt
+token_stats: ${oc.env:LEVJEPA_STATS}/levjepa_modeA_bf16_stats.pt
+# ViT under bfloat16 autocast (~3x faster than float32 on the GB10); batches of 10 (= num_envs) so
+# that precompute and rollout run the same shapes.
+encoder_dtype: bfloat16
+clips_per_batch: 10
