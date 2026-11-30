@@ -6,6 +6,11 @@ T2  causality: changing frame j leaves the patch tokens of frames 0..j-1 unchang
 T3  prefix consistency: the patch tokens of frames 0..k inside a long clip equal the tokens of the
     clip truncated to its first k+1 frames, for every k. This is what an exact KV-cache / streaming
     encoder (Part 1, Q6: I3) needs: past tokens never change when frames are appended.
+T3' sliding window: when the oldest frame leaves the window, do the tokens of the remaining frames
+    stay the same? Frame k encoded in the clip [0..k] vs in [1..k] (frame 0 dropped). A KV cache
+    would keep the keys/values computed while frame 0 was there (and at positions counted from
+    frame 0), so if these differ, a cache with eviction is not exact; it is not tested to pass but
+    measured, and must show a difference far above round-off.
 
 Max differences are printed (run with -s) so that they can go into the report.
 Tiers as in test_levjepa_encoder.py: tiny random-weight ViT (needs LEVJEPA_REPO) and the released
@@ -82,3 +87,37 @@ def test_T3_prefix_consistency(encoder):
     # float32 round-off, relative to the token scale: different clip lengths run different kernels
     # (on the GPU up to ~1e-4 with tokens up to ~26, i.e. ~4e-6 relative; 4e-5 on the CPU)
     assert max(worst) <= 2e-5 * scale, worst
+
+
+def cube_clip(K=8, s=3):
+    """K real Cube frames s apart (a Mode B clip) from episode 0, or None without the dataset."""
+    try:
+        import numpy as np
+        from omegaconf import OmegaConf
+
+        env_vars = OmegaConf.create({"env_vars": OmegaConf.load("configs/env_vars/env_vars.yaml")})
+        obs = torch.load(os.path.join(str(env_vars.env_vars.datasets.cube), "obses", "episode_00000.pth"),
+                         weights_only=False)
+        frames = torch.from_numpy(np.asarray(obs[: s * (K - 1) + 1: s])).permute(0, 3, 1, 2).float() / 255.0
+        return frames[None].to(DEVICE)
+    except Exception:
+        return None
+
+
+def test_T3_sliding_window_eviction(encoder):
+    """Frame k in the clip [0..k] vs in [1..k]: what dropping the oldest frame does to the others."""
+    x = cube_clip()
+    source = "Cube episode 0, frames 0, 3, ..., 21"
+    if x is None:
+        x, source = clip(8, seed=4), "random frames"
+    with torch.no_grad():
+        rel, mx = [], []
+        for k in range(1, x.shape[1]):
+            _, with0 = encoder.encode_clip(x[:, : k + 1])
+            _, without0 = encoder.encode_clip(x[:, 1: k + 1])
+            a, b = with0[0, -1], without0[0, -1]  # tokens of frame k, (196, E)
+            rel.append(((a - b).norm() / (a - a.mean(0)).norm()).item())
+            mx.append((a - b).abs().max().item())
+    print(f"\nT3' ({source}): dropping frame 0 changes the tokens of frame k = 1..{x.shape[1] - 1} by "
+          f"{[f'{v:.1%}' for v in rel]} of their variation (max |diff| {[f'{v:.2f}' for v in mx]})")
+    assert min(mx) > 1e-3  # far above round-off: a KV cache with eviction would not be exact

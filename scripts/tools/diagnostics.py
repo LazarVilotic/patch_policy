@@ -48,12 +48,13 @@ def load_episode(data, ep):
     return torch.from_numpy(np.asarray(obs)).permute(0, 3, 1, 2).float() / 255.0  # T C H W in [0, 1]
 
 
-def build(name, device):
+def build(name, device, encoder_dtype="float32"):
     if name == "dinov2":
         cfg = OmegaConf.load("configs/encoder/dino_patch.yaml")
         return hydra.utils.instantiate(cfg).to(device).eval()
-    mode = name[-1]
-    return LeVJEPAEncoder(os.environ["LEVJEPA_CKPT"], os.environ["LEVJEPA_REPO"], mode=mode).to(device)
+    mode = name[-1]  # raw tokens (no token_stats): D1 is what motivates the standardisation
+    return LeVJEPAEncoder(os.environ["LEVJEPA_CKPT"], os.environ["LEVJEPA_REPO"], mode=mode,
+                          encoder_dtype=encoder_dtype, clips_per_batch=10).to(device)
 
 
 @torch.no_grad()
@@ -70,8 +71,7 @@ def encode(name, enc, frames, ts, device, batch=16):
         for i in range(0, len(ks), batch):
             chunk = ks[i:i + batch]
             clips = torch.stack([frames[clip_indices(ts[k], enc.clip_len, enc.clip_stride)] for k in chunk])
-            _, patches = enc.encode_clip(clips.to(device))
-            for k, tok in zip(chunk, patches[:, -1].half().cpu()):
+            for k, tok in zip(chunk, enc._encode_batched(clips.to(device)).half().cpu()):  # as in the runs
                 out[k] = tok
     return torch.stack(out)
 
@@ -131,7 +131,23 @@ def ridge_r2(Xtr, Ytr, gtr, Xte, Yte, folds=5):
     pred = (Xte @ Xtr.T) @ a * ys + ym
     sse = ((pred - Yte) ** 2).sum(0)
     sst = ((Yte - Yte.mean(0)) ** 2).sum(0).clamp_min(1e-12)
-    return (1 - sse / sst), best / scale
+    return (1 - sse / sst), best / scale, pred
+
+
+# State units (ogbench cube_env.compute_observation): positions are (pos - [0.425, 0, 0]) * 10 m, so
+# one unit is 10 cm; joint positions in rad, joint velocities in rad/s, gripper opening x 3.
+POSITION_GROUPS = {"effector_pos", "cube0_pos", "cube1_pos"}
+UNITS = {"joint_pos": "rad", "joint_vel": "rad/s", "gripper_opening": "x3 opening"}
+
+
+def group_error(pred, Y, base, idx, g):
+    """RMSE of a state group on the held-out frames: Euclidean distance in cm for positions, the mean
+    per-dimension RMSE otherwise; base = predicting the probe-train mean."""
+    if g in POSITION_GROUPS:
+        dist = lambda p: ((p[:, idx] - Y[:, idx]) ** 2).sum(1).mean().sqrt().item() * 10.0
+        return dist(pred), dist(base.expand_as(Y)), "cm"
+    rmse = lambda p: ((p[:, idx] - Y[:, idx]) ** 2).mean(0).sqrt().mean().item()
+    return rmse(pred), rmse(base.expand_as(Y)), UNITS[g]
 
 
 def main():
@@ -144,6 +160,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--encoders", default=",".join(ENCODERS))
+    ap.add_argument("--encoder_dtype", default="float32", choices=["float32", "bfloat16"],
+                    help="LeVJEPA ViT precision (the training configs use bfloat16)")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     env_vars = OmegaConf.create({"env_vars": OmegaConf.load("configs/env_vars/env_vars.yaml")})
@@ -172,7 +190,7 @@ def main():
     spectra, d2_tokens, tokens = {}, {}, {}
     for name in args.encoders.split(","):
         t0 = time.time()
-        enc = build(name, args.device)
+        enc = build(name, args.device, args.encoder_dtype)
         toks = [encode(name, enc, load_episode(data, ep), ts, args.device) for ep, ts in plan]
         tokens[name] = torch.cat(toks)
         d2_tokens[name] = encode(name, enc, load_episode(data, d2_ep), d2_ts, args.device)
@@ -189,13 +207,23 @@ def main():
     for name, tk in tokens.items():
         inputs[f"{name}/patch_tokens"] = tk.float().flatten(1)
         inputs[f"{name}/mean_token"] = tk.float().mean(1)
+    # Probe: ridge regression (linear, so it measures what is linearly readable from frozen tokens, not
+    # what a probe can learn), lambda chosen by 5-fold cross-validation over probe-train episodes,
+    # scored on held-out episodes. Inputs: all patch tokens flattened (keeps where things are, which
+    # positions need) and their mean (a pooled, global summary); raw pixels as the floor.
+    base = Y[tr].mean(0, keepdim=True)
     for label, X in inputs.items():
-        r2, lam = ridge_r2(X[tr], Y[tr], group[tr.numpy()], X[te], Y[te])
-        res = {g: float(r2[[i for i in idx if keep[i]]].mean()) for g, idx in GROUPS.items()
-               if any(keep[i] for i in idx)}
+        r2, lam, pred = ridge_r2(X[tr], Y[tr], group[tr.numpy()], X[te], Y[te])
+        res = {}
+        for g, idx in GROUPS.items():
+            idx = [i for i in idx if keep[i]]
+            if idx:
+                err, err0, unit = group_error(pred, Y[te], base, idx, g)
+                res[g] = {"r2": float(r2[idx].mean()), "rmse": err, "rmse_predict_mean": err0, "unit": unit}
         res["lambda_over_scale"] = lam
         results["D3"][label] = res
-        print(f"D3 {label:28s} " + " ".join(f"{g} {v:.2f}" for g, v in res.items() if g != "lambda_over_scale"))
+        print(f"D3 {label:28s} " + "  ".join(f"{g} R2 {v['r2']:.2f} ({v['rmse']:.2f} vs {v['rmse_predict_mean']:.2f} {v['unit']})"
+                                            for g, v in res.items() if g != "lambda_over_scale"))
 
     with open(os.path.join(args.out, "diagnostics.json"), "w") as f:
         json.dump(results, f, indent=1)
