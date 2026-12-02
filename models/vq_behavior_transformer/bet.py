@@ -80,10 +80,22 @@ class BehaviorTransformer(nn.Module):
         obs_window_size: int = 10,
         act_window_size: int = 10,
         trunk_bf16: bool = False,
+        fusion_layers: int = 1,
+        fusion_p: float = 0.0,
     ):
         super().__init__()
         # Run the GPT trunk under bfloat16 autocast (heads, VQ-VAE and losses stay in fp32).
         self._trunk_bf16 = trunk_bf16
+        # Layer-subset fusion (bonus; FuseReg Sec. 3.2). With fusion_layers = K > 1 the observation
+        # tokens hold K encoder layers (dino_layers_patch: K * n_patches tokens per step, layer-major)
+        # and are fused to n_patches tokens before the trunk: in training the normalised mean of a
+        # random non-empty subset of layers (each kept with prob. 1 - fusion_p), one subset per
+        # sample, i.e. per window; in eval the mean of all K layers (or of fusion_eval_subset).
+        if fusion_layers < 1 or not 0.0 <= fusion_p < 1.0:
+            raise ValueError(f"need fusion_layers >= 1 and 0 <= fusion_p < 1, got {fusion_layers}, {fusion_p}")
+        self._fusion_layers = fusion_layers
+        self._fusion_p = fusion_p
+        self.fusion_eval_subset = None  # layer indices (0..K-1) to fuse at eval; None = all (B4 sets it)
         self._obs_dim = obs_dim
         self._act_dim = act_dim
         self._goal_dim = goal_dim
@@ -200,6 +212,34 @@ class BehaviorTransformer(nn.Module):
         self.vqvae_is_fit = True
         self._collected_actions = []
 
+    def sample_fusion_mask(self, n: int, device=None) -> torch.Tensor:
+        """(n, K) boolean masks, each layer kept with probability 1 - p, drawn from the law of that
+        Bernoulli vector conditioned on at least one kept layer (FuseReg Eq. 2): empty draws are
+        redrawn, which samples exactly that conditional law."""
+        K, p = self._fusion_layers, self._fusion_p
+        keep = torch.rand(n, K, device=device) >= p
+        empty = ~keep.any(1)
+        while empty.any():
+            keep[empty] = torch.rand(int(empty.sum()), K, device=device) >= p
+            empty = ~keep.any(1)
+        return keep
+
+    def _fuse_layers(self, obs_seq: torch.Tensor) -> torch.Tensor:
+        """obs_seq (N, T, K * P, E) -> (N, T, P, E): weighted mean over the K layers, weights = mask /
+        number of kept layers. One mask per sample, shared by all timesteps and patches of its window,
+        so the trunk never sees the representation change between steps or between patches of a frame
+        because of the sampling (which a causal model would read as change in the scene)."""
+        N, T, KP, E = obs_seq.shape
+        K = self._fusion_layers
+        x = obs_seq.reshape(N, T, K, KP // K, E).float()
+        if self.training and self._fusion_p > 0:
+            w = self.sample_fusion_mask(N, device=x.device).float()
+        else:
+            w = torch.zeros(N, K, device=x.device)
+            w[:, list(range(K)) if self.fusion_eval_subset is None else list(self.fusion_eval_subset)] = 1.0
+        w = w / w.sum(1, keepdim=True)
+        return torch.einsum("ntkpe,nk->ntpe", x, w)
+
     def finish_epoch(self):
         if not self.vqvae_is_fit and self.vqvae_fit_steps is None:
             self._maybe_fit_vq(force=True)
@@ -225,6 +265,8 @@ class BehaviorTransformer(nn.Module):
             self._collected_actions.append(self._unpack_actions(action_seq_all))
             self._maybe_fit_vq()
 
+        if getattr(self, "_fusion_layers", 1) > 1:  # models pickled before fusion existed have no attribute
+            obs_seq = self._fuse_layers(obs_seq)
         if obs_seq.shape[1] < self._obs_window_size:
             obs_seq = repeat_start_to_length(obs_seq, self._obs_window_size, dim=1)
         if self._cbet_method == "unconditional":

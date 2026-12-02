@@ -1,0 +1,11 @@
+# Bonus (FuseReg layer-subset fusion): DINOv2 ViT-S/14 patch tokens from K = 4 of its 12 layers,
+# blocks 6, 8, 10, 12 (every second block of the second half; the last one is R1's input). Each
+# layer through DINOv2's final LayerNorm. Tokens are stacked K * 256 per frame; the trunk fuses them
+# back to 256 (model.fusion_layers = n_layers, model.fusion_p = drop rate; train_cube_1gpu_forced).
+_target_: models.encoder.dino_layers.DinoV2LayersEncoder
+name: "dinov2_vits14"
+layers: [6, 8, 10, 12]
+n_layers: 4
+output_dim: 384
+n_patches: 256
+output_dtype: float16
