@@ -234,12 +234,23 @@ class TrajectoryEmbeddingDataset(TrajectoryDataset):
         assert len(self.data) == len(dataset)
 
         self.seq_lengths = [len(x[0]) for x in self.data]
-        self.on_device_data = []
+        # Same result as pad_sequence(batch_first=True) per field (zero padding at the end), but the
+        # padded tensors are filled episode by episode while the unpadded copy is released, so host
+        # memory peaks at about one copy of the features instead of two (the unpadded list plus the
+        # padded tensors). Needed for multi-layer features (dino_layers_patch: 4 layers).
         n_tensors = len(self.data[0])
+        padded = []
         for i in range(n_tensors):
-            self.on_device_data.append(
-                pad_sequence([x[i] for x in self.data], batch_first=True).to(device)
-            )
+            first = self.data[0][i]
+            t_max = max(len(x[i]) for x in self.data)
+            padded.append(torch.empty((len(self.data), t_max, *first.shape[1:]),
+                                      dtype=first.dtype, device=device))
+        for j in range(len(self.data)):
+            for i, x in enumerate(self.data[j]):
+                padded[i][j, : len(x)] = x
+                padded[i][j, len(x):] = 0
+            self.data[j] = None
+        self.on_device_data = padded
         self.data = self.on_device_data
 
     def get_seq_length(self, idx):

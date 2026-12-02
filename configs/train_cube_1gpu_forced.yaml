@@ -18,3 +18,7 @@ dataset:
 
 model:
   trunk_bf16: true
+  # Bonus, layer-subset fusion: K = the encoder's n_layers (1, i.e. off, for every single-layer
+  # encoder); fusion_p is the per-layer drop rate in training (0 = deterministic mean of K layers).
+  fusion_layers: ${oc.select:encoder.n_layers,1}
+  fusion_p: 0.0
