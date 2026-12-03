@@ -40,8 +40,12 @@ def main():
     ap.add_argument("--episodes", type=int, default=100)
     ap.add_argument("--base_seed", type=int, default=100000)
     ap.add_argument("--no_video", action="store_true")
+    ap.add_argument("--fusion_subset", default=None,
+                    help="bonus B4: comma-separated layer indices (0..K-1) the trunk fuses at rollout instead "
+                         "of all K; results go to eval_unbiased_fusion_<subset>.json")
     args = ap.parse_args()
     run = os.path.abspath(args.run_dir)
+    tag = "" if args.fusion_subset is None else "_fusion_" + args.fusion_subset.replace(",", "-")
 
     OmegaConf.register_new_resolver("eval", eval, replace=True)
     cfg = OmegaConf.load(os.path.join(run, ".hydra", "config.yaml"))
@@ -56,6 +60,12 @@ def main():
     model = torch.load(os.path.join(run, args.checkpoint), map_location=device, weights_only=False)
     model = getattr(model, "module", model).to(device)
     model.eval()
+    if args.fusion_subset is not None:
+        K = getattr(model, "_fusion_layers", 1)
+        subset = [int(i) for i in args.fusion_subset.split(",")]
+        if K < 2 or not subset or not all(0 <= i < K for i in subset):
+            raise ValueError(f"--fusion_subset {args.fusion_subset} needs a fusion model and indices in 0..{K - 1}")
+        model.fusion_eval_subset = subset
     encode_step = getattr(encoder, "encode_step", None)
     reset_history = getattr(encoder, "reset_history", lambda: None)
 
@@ -126,14 +136,15 @@ def main():
         "encoder_ms_per_control_step": 1e3 * t_enc / (n_steps + args.episodes // N),
         "policy_ms_per_control_step": 1e3 * t_pol / n_steps, "control_steps_per_batch": n_steps / (args.episodes // N),
         "num_envs": N, "wall_clock_s": time.time() - t_start,
+        "fusion_subset": args.fusion_subset,
         "per_episode": {"seed": seeds, "entered": entered, "moved": moved},
     }
-    with open(os.path.join(run, "eval_unbiased.json"), "w") as f:
+    with open(os.path.join(run, f"eval_unbiased{tag}.json"), "w") as f:
         json.dump(res, f, indent=1)
     if videos:
         import imageio
         for kind, (k, fr) in videos.items():
-            imageio.mimsave(os.path.join(run, f"unbiased_{kind}_ep{k}.mp4"), fr, fps=30)
+            imageio.mimsave(os.path.join(run, f"unbiased{tag}_{kind}_ep{k}.mp4"), fr, fps=30)
     print(f"{run}: entered {res['entered_mean']:.3f} +- {res['entered_se']:.3f} (SE) over {len(e)} episodes; "
           f"both cubes {res['success_rate_both_cubes']:.2f}; encoder {res['encoder_ms_per_control_step']:.1f} ms "
           f"and policy {res['policy_ms_per_control_step']:.1f} ms per control step ({N} envs); "
