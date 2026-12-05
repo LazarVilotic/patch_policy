@@ -1,4 +1,5 @@
-"""Collect the Part 3 results of every run into one table (markdown + JSON) and a learning-curve plot.
+"""Collect the results of every run (Part 3, the act_scale ablation, the bonus) into tables (markdown,
+JSON, results.csv) and learning-curve plots.
 
 Per run (outputs/<run>, logs/<run>.log, logs/<run>_mem.csv, outputs/<run>/eval_unbiased.json):
   unbiased     model_final.pt on 100 fixed seeded initial states (scripts/tools/eval_unbiased.py)
@@ -13,10 +14,15 @@ Per run (outputs/<run>, logs/<run>.log, logs/<run>_mem.csv, outputs/<run>/eval_u
                evaluation (noisy if another job shared the GPU) and, for LeVJEPA, the clean encoder
                benchmark (logs/bench_levjepa_encoder.log)
 Per configuration: mean +- SD over seeds.
+Bonus (layer-subset fusion): B3 table with (a) = R1 seeds 1 and 2 (the last DINOv2 layer alone), B4
+rollouts with other layer subsets (outputs/<run>/eval_unbiased_fusion_<subset>.json), B5 benchmark
+(logs/bench_dino_layers.log).
+results.csv: one row per (run, rollout layers): every unbiased evaluation, B4 included.
 
     source ~/lazar_zadatak/env.sh && python scripts/tools/collect_results.py --out ~/lazar_zadatak/results
 """
 import argparse
+import csv
 import glob
 import json
 import os
@@ -36,7 +42,12 @@ CONFIGS = {  # run-name prefix -> label
     "R4_levjepa_modeB_w1": "R4 LeVJEPA Mode B, window 1",
     "R5_vjepa2": "R5 V-JEPA 2 patch",
     "discarded_R2_levjepa_modeA": "R2 LeVJEPA Mode A, fp32 encoder (discarded)",
+    "discarded_R3_levjepa_modeB": "R3 LeVJEPA Mode B, fp32 encoder (stopped)",
+    "A_dinov2_actscale1": "Ablation: DINOv2 patch, act_scale 1",
+    "B3b_dinolayers_mean": "Bonus (b) DINOv2 4 layers, mean (p = 0)",
+    "B3c_dinolayers_p05": "Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",
 }
+PART3 = ("R1_", "R2_", "R3_", "R4_", "R5_")
 TS = re.compile(r"^\[\d\d:\d\d:\d\d \+\s*([\d.]+)s\] ")
 
 
@@ -132,7 +143,8 @@ def feature_size_gb(cfg):
     frames = sum(len(s) * max(lengths[i] for i in s) for s in (perm[:n_tr], perm[n_tr:]))
     enc = cfg.encoder
     bytes_per = 2 if str(enc.get("output_dtype", "float32")) == "float16" else 4
-    return frames * int(enc.n_patches) * int(enc.output_dim) * bytes_per / 1e9
+    n_layers = int(enc.get("n_layers", 1) or 1)  # dino_layers_patch stores K x n_patches tokens per frame
+    return frames * n_layers * int(enc.n_patches) * int(enc.output_dim) * bytes_per / 1e9
 
 
 def bench():
@@ -166,7 +178,7 @@ def main():
     clean = bench()
     runs = []
     outputs = os.path.join(L, "patch_policy", "outputs")
-    dirs = sorted(glob.glob(os.path.join(outputs, "R*_s[0-9]")))
+    dirs = [d for pat in ("R*_s[0-9]", "A_*_s[0-9]", "B3*_s[0-9]") for d in sorted(glob.glob(os.path.join(outputs, pat)))]
     if args.include_discarded:
         dirs += sorted(glob.glob(os.path.join(outputs, "discarded_*_fp32")))
     for d in dirs:
@@ -195,6 +207,16 @@ def main():
         mode = cfg.encoder.get("mode") if "levjepa" in str(cfg.encoder._target_) else None
         if mode in clean and "fp32" not in name:
             r.update(clean[mode])
+        r["b4"] = {}
+        layer_ids = list(cfg.encoder.get("layers", []) or [])
+        for p in sorted(glob.glob(os.path.join(d, "eval_unbiased_fusion_*.json"))):
+            u = json.load(open(p))
+            idx = [int(i) for i in u["fusion_subset"].split(",")]
+            key = "+".join(str(layer_ids[i]) if layer_ids else str(i) for i in idx)
+            r["b4"][key] = {"entered": u["entered_mean"], "se": u["entered_se"], "both_cubes": u["success_rate_both_cubes"],
+                            "fusion_subset": u["fusion_subset"]}
+            r["gpu_hours_b4"] = (r.get("gpu_hours_b4") or 0) + u["wall_clock_s"] / 3600
+        r["layers"] = "+".join(map(str, layer_ids)) if layer_ids else "last"
         r["gpu_hours"] = (r.get("train_wall_h") or 0) + (r.get("unbiased_eval_h") or 0) or None
         runs.append(r)
 
@@ -229,27 +251,82 @@ def main():
                      f"{fmt([r['final_eval']])} | {curve} | {fmt([r['gpu_hours']], 1)} | {', '.join(r.get('videos', [])) or '-'} |")
     lines += ["", "Encoder ms/step for LeVJEPA is the clean benchmark on an idle GPU (logs/bench_levjepa_encoder.log); "
               "for DINOv2 and the policy it is measured during the unbiased evaluation, possibly next to a training job."]
+
+    # Bonus: B3 (a) = R1 seeds 1 and 2, (b), (c); B4 other rollout subsets; B5 benchmark.
+    bonus = {"(a) last layer only (= R1)": [r for r in runs if r["run"] in ("R1_dinov2_s1", "R1_dinov2_s2")],
+             "(b) mean of 4 layers, p = 0": [r for r in runs if r["run"].startswith("B3b_")],
+             "(c) random layer subsets, p = 0.5": [r for r in runs if r["run"].startswith("B3c_")]}
+    if any(bonus[k] for k in list(bonus)[1:]):
+        lines += ["", "## Bonus: layer-subset fusion (DINOv2 ViT-S/14, layers 6, 8, 10, 12)", "",
+                  "B3: unbiased entered, rollout with every layer the policy was trained on (all 4 fused for (b), (c)).", "",
+                  "| Variant | seed 1 | seed 2 | mean ± SD | both cubes | features GB | GPU-h / run |", "|---|---|---|---|---|---|---|"]
+        for label, rs in bonus.items():
+            per = {r["seed"]: r for r in rs}
+            cell = lambda s: f"{per[s]['unbiased']:.2f} ± {per[s]['unbiased_se']:.2f}" if s in per and "unbiased" in per[s] else "-"
+            lines.append(f"| {label} | {cell(1)} | {cell(2)} | **{fmt([r.get('unbiased') for r in rs])}** | "
+                         f"{fmt([r.get('both_cubes') for r in rs])} | {fmt([r.get('features_GB') for r in rs], 1)} | "
+                         f"{fmt([r.get('gpu_hours') for r in rs], 1)} |")
+        keys = []
+        for r in runs:
+            keys += [k for k in r["b4"] if k not in keys]
+        if keys:
+            lines += ["", "B4: unbiased entered when the trunk fuses only the given layers at rollout (± SE about 0.09).", "",
+                      "| Run | all 4 (deployed) | " + " | ".join(f"layer {k}" if "+" not in k else f"layers {k}" for k in keys) + " |",
+                      "|---|---|" + "---|" * len(keys)]
+            for r in runs:
+                if r["b4"]:
+                    lines.append(f"| {r['run']} | {r.get('unbiased', float('nan')):.2f} | "
+                                 + " | ".join(f"{r['b4'][k]['entered']:.2f}" if k in r["b4"] else "-" for k in keys) + " |")
+        b5 = os.path.join(L, "logs", "bench_dino_layers.log")
+        if os.path.exists(b5):
+            lines += ["", "B5 (scripts/tools/bench_dino_layers.py, idle GPU, run after all jobs):", ""] + [f"- {l.strip()}" for l in open(b5) if l.strip()]
+
     with open(os.path.join(args.out, "summary.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
+
+    cols = ["run", "config", "seed", "train_layers", "rollout_layers", "entered", "entered_se", "both_cubes",
+            "logged_max", "final_in_training_eval", "gpu_hours", "peak_gpu_GiB", "peak_host_GiB", "features_GB",
+            "epoch_min", "encoder_ms_per_step", "policy_ms_per_step"]
+    with open(os.path.join(args.out, "results.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        rnd = lambda x, n=3: None if x is None else round(x, n)
+        for r in runs:
+            if not r["finished"]:
+                continue
+            enc = r.get("encoder_ms_per_step_clean", r.get("encoder_ms_per_step"))
+            base = [r["run"], r["config"], r["seed"], r["layers"]]
+            rest = [rnd(r["logged_max"]), rnd(r["final_eval"]), rnd(r["gpu_hours"], 2), rnd(r["peak_gpu_GiB"], 1),
+                    rnd(r.get("peak_host_GiB"), 1), rnd(r["features_GB"], 1), rnd(r.get("epoch_min_median"), 2),
+                    rnd(enc, 1), rnd(r.get("policy_ms_per_step"), 1)]
+            w.writerow(base + ["as trained",rnd(r.get("unbiased")), rnd(r.get("unbiased_se")), rnd(r.get("both_cubes"))] + rest)
+            for k, b in r["b4"].items():
+                w.writerow(base + [k, rnd(b["entered"]), rnd(b["se"]), rnd(b["both_cubes"])] + [None] * len(rest))
 
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(figsize=(6, 3.8))
-    colors = {}
-    for r in runs:
-        if not r["curve"]:
-            continue
-        c = colors.setdefault(r["config"], f"C{len(colors)}")
-        ep, v = zip(*[(e + 1 if e < 40 else 40, v) for e, v in r["curve"]])
-        ax.plot(ep, v, marker="o", ms=3, color=c, alpha=0.8, label=r["config"] if r["config"] not in ax.get_legend_handles_labels()[1] else None)
-        if "unbiased" in r:
-            ax.errorbar(41.5, r["unbiased"], yerr=r["unbiased_se"], fmt="s", color=c, ms=4)
-    ax.set_xlabel("epoch (square at 41.5: unbiased evaluation of model_final)")
-    ax.set_ylabel("entered (max 2)"); ax.set_ylim(0, 2); ax.legend(fontsize=7); ax.grid(alpha=0.3)
-    fig.tight_layout(); fig.savefig(os.path.join(args.out, "learning_curves.png"), dpi=150)
+
+    def plot(sel, path):
+        fig, ax = plt.subplots(figsize=(6, 3.8))
+        colors = {}
+        for r in sel:
+            if not r["curve"]:
+                continue
+            c = colors.setdefault(r["config"], f"C{len(colors)}")
+            ep, v = zip(*[(e + 1 if e < 40 else 40, v) for e, v in r["curve"]])
+            ax.plot(ep, v, marker="o", ms=3, color=c, alpha=0.8,
+                    label=r["config"] if r["config"] not in ax.get_legend_handles_labels()[1] else None)
+            if "unbiased" in r:
+                ax.errorbar(41.5, r["unbiased"], yerr=r["unbiased_se"], fmt="s", color=c, ms=4)
+        ax.set_xlabel("epoch (square at 41.5: unbiased evaluation of model_final)")
+        ax.set_ylabel("entered (max 2)"); ax.set_ylim(0, 2); ax.legend(fontsize=7); ax.grid(alpha=0.3)
+        fig.tight_layout(); fig.savefig(os.path.join(args.out, path), dpi=150); plt.close(fig)
+
+    plot([r for r in runs if r["run"].startswith(PART3)], "learning_curves.png")
+    plot([r for rs in bonus.values() for r in rs], "learning_curves_bonus.png")
     print("\n".join(lines))
-    print(f"\nwrote {args.out}/summary.md, runs.json, learning_curves.png")
+    print(f"\nwrote {args.out}/summary.md, results.csv, runs.json, learning_curves.png, learning_curves_bonus.png")
 
 
 if __name__ == "__main__":
