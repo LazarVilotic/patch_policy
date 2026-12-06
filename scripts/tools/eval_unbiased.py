@@ -43,9 +43,17 @@ def main():
     ap.add_argument("--fusion_subset", default=None,
                     help="bonus B4: comma-separated layer indices (0..K-1) the trunk fuses at rollout instead "
                          "of all K; results go to eval_unbiased_fusion_<subset>.json")
+    ap.add_argument("--failure_videos", type=int, default=0,
+                    help="Q13: also save the first N failed episodes (fewer than 2 cubes placed) to "
+                         "<run_dir>/failure_videos/; results go to eval_unbiased_failures.json")
     args = ap.parse_args()
     run = os.path.abspath(args.run_dir)
     tag = "" if args.fusion_subset is None else "_fusion_" + args.fusion_subset.replace(",", "-")
+    if args.failure_videos:
+        fail_dir = os.path.join(run, "failure_videos" + tag)
+        os.makedirs(fail_dir, exist_ok=True)
+        tag += "_failures"
+    n_fail_saved = 0
 
     OmegaConf.register_new_resolver("eval", eval, replace=True)
     cfg = OmegaConf.load(os.path.join(run, ".hydra", "config.yaml"))
@@ -111,7 +119,7 @@ def main():
                 else:
                     curr = action[:, -1, 0, :].cpu().numpy()
                 obs, reward, done, info = env.step(curr)
-                if not args.no_video and len(videos) < 2:
+                if not args.no_video and (len(videos) < 2 or n_fail_saved < args.failure_videos):
                     for i in range(N):
                         frames[i].append(info[i]["image"])
                 sync(); t0 = time.perf_counter()
@@ -124,6 +132,11 @@ def main():
                 kind = "success" if entered[-1] == 2 else "failure"
                 if not args.no_video and kind not in videos:
                     videos[kind] = (k, frames[i])
+                if not args.no_video and kind == "failure" and n_fail_saved < args.failure_videos and frames[i]:
+                    import imageio
+                    imageio.mimsave(os.path.join(fail_dir, f"ep{k:03d}_seed{batch_seeds[i]}_entered{entered[-1]}"
+                                                           f"_moved{moved[-1]}.mp4"), frames[i], fps=30)
+                    n_fail_saved += 1
             print(f"batch {b + 1}/{args.episodes // N}: entered {entered[-N:]} "
                   f"(running mean {np.mean(entered):.3f})", flush=True)
     env.close()
@@ -136,7 +149,7 @@ def main():
         "encoder_ms_per_control_step": 1e3 * t_enc / (n_steps + args.episodes // N),
         "policy_ms_per_control_step": 1e3 * t_pol / n_steps, "control_steps_per_batch": n_steps / (args.episodes // N),
         "num_envs": N, "wall_clock_s": time.time() - t_start,
-        "fusion_subset": args.fusion_subset,
+        "fusion_subset": args.fusion_subset, "failure_videos_saved": n_fail_saved,
         "per_episode": {"seed": seeds, "entered": entered, "moved": moved},
     }
     with open(os.path.join(run, f"eval_unbiased{tag}.json"), "w") as f:
