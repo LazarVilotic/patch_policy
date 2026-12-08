@@ -1,0 +1,228 @@
+\subsection{B1. Mechanism, Lemma 1, Proposition 1, and whether it suits behaviour cloning}\label{b1.-mechanism-lemma-1-proposition-1-and-whether-it-suits-behaviour-cloning}
+
+\textbf{Mechanism.} Take K layers of a frozen encoder, each normalised: h\_k = LN(E\_k(x)). In training,
+the consumer receives the normalised mean of a random non-empty subset S:
+
+z\_S = (1/\textbar S\textbar) Σ\_\{k∈S\} h\_k,
+
+where each layer is kept with probability 1 − p and empty draws are excluded. One subset is
+drawn per sample. At inference the consumer receives the mean of all layers, h̄ = (1/K) Σ h\_k.
+
+\textbf{Lemma 1.} For every input x, E\_S{[}z\_S{]} = h̄ and Cov\_S(z\_S) = c\_K(p) V(x).
+
+\begin{itemize}
+\tightlist
+\item
+  V(x) = (1/K) Σ (h\_k − h̄)(h\_k − h̄)ᵀ is the disagreement between layers.
+\item
+  c\_K(p) = E{[}(K − R) / (R(K − 1)){]}, with R \textasciitilde{} Binomial(K, 1 − p) conditioned on R \textgreater{} 0. Ours: K = 4,
+  p = 0.5, so c = 0.43.
+\end{itemize}
+
+Training and inference therefore see the same input on average. The only thing subset sampling
+adds is noise along the directions in which the layers disagree.
+
+\textbf{Proposition 1.} For a linear consumer D and squared error,
+E‖D z\_S − y‖² = E‖D h̄ − y‖² + c\_K(p) tr(D Γ Dᵀ), with Γ = E\_x{[}V(x){]}. The paper states the
+analogous result for a diffusion transformer. Training on subsets thus equals training on the
+deployed input plus a penalty on how much the output moves when the layers disagree. The
+result is exact only for linear maps; for a nonlinear trunk it is the second-order intuition.
+
+\textbf{Is that penalty desirable for a behaviour-cloning policy on a precise task?} It depends on
+what the disagreement directions carry.
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Against:} in a ViT, middle layers keep where things are, while late layers keep what they
+  are. Cube placement needs centimetre-level positions (Q13: most failures are imprecise
+  grasps). If the precise position lives in the directions where layers disagree, the penalty
+  pushes the policy to ignore it, trading accuracy for smoothness. Lemma 1's noise is also
+  largest exactly where one layer has information the others lack.
+\item
+  \emph{For:} closed-loop behaviour cloning fails by compounding errors on states the expert never
+  visited, and the policy should not react sharply to representation quirks there. A policy
+  that over-fits one layer's idiosyncrasies is brittle in the same way.
+\end{itemize}
+
+Our prior was therefore neutral to slightly negative for precision. B3 and B4 test it.
+
+\textbf{Where it acts in VQ-BeT.} It acts on everything trained on the fused tokens: the GPT trunk
+and, through it, the code head and the offset head. The penalty is on their Jacobian with
+respect to the observation tokens. Proposition 1's squared-error form matches the offset head
+most directly. With our collapsed VQ (one code), that head is effectively the whole policy.
+
+It does not touch:
+
+\begin{itemize}
+\tightlist
+\item
+  the VQ-VAE and its codebook (stage 1 sees actions only, never observations);
+\item
+  the frozen encoder;
+\item
+  the action-chunk averaging at rollout;
+\item
+  goal tokens (unused on Cube).
+\end{itemize}
+
+\subsection{B2. Implementation}\label{b2.-implementation}
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.0877}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3860}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5263}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Choice
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Ours
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Why
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Encoder & DINOv2 ViT-S/14 & Cheapest encoder (20 ms per control step), and its last layer \emph{is} R1, so variant (a) needs no new run. For LeVJEPA, K layers would multiply its 36 GB of features (×4 = 145 GB, over memory) and Mode B's 80 ms step \\
+K and layers & 4: blocks 6, 8, 10, 12 & The second half of the network, from spatial to semantic, including the last layer. 4 layers in fp16 (71 GB) is what fits in 121 GB of unified memory \\
+Normalisation & each block through DINOv2's own final LayerNorm (\texttt{get\_intermediate\_layers(norm=True)}) & The paper's h\_k = LN(E\_k(x)). Block 12 then equals R1's tokens up to fp16 rounding (test) \\
+Drop rate & p = 0.5 for (c) & c\_K = 0.43, on average 2.1 of 4 layers kept: a strong regulariser that is not a single-layer lottery \\
+Mask law & each layer kept with 1 − p, empty draws redrawn & The exact conditional law of Sec. 3.2. The official repository repairs empty draws uniformly and adds a final-layer surrogate loss; we follow the paper (test: subset-size distribution matches the conditional binomial on 200k draws) \\
+Fusion point & in \texttt{BehaviorTransformer.forward}, before the trunk; tokens stored as K × 256 per frame, the trunk sees 256 & Trunk size and cost are unchanged \\
+Inference & mean of all 4 (or a chosen subset, for B4: \texttt{fusion\_eval\_subset}) & As in the paper \\
+\end{longtable}}
+}
+
+\textbf{Mask granularity: per window.} One subset per training sample, shared by every timestep and
+every patch of the window. We tested this: one subset explains the whole window.
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Per timestep} would change the token statistics between consecutive frames. A causal
+  sequence model attends across time and would see changes in which layer is shown as if the
+  scene had changed. It might learn to treat them as motion. At deployment the fusion is constant
+  over time, so per-window noise matches deployment within every window the trunk sees.
+\item
+  \textbf{Per patch} would mix layers with different statistics across neighbouring patches. That
+  breaks spatial coherence, and it is not the per-sample noise Lemma 1 analyses.
+\end{itemize}
+
+\subsection{B3. Results (unbiased, 100 fixed initial states; 2 seeds)}\label{b3.-results-unbiased-100-fixed-initial-states-2-seeds}
+
+{
+{\footnotesize\begin{longtable}{@{}llll@{}}
+\toprule\noalign{}
+Variant & seed 1 & seed 2 & mean \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+(a) last layer only (= R1 s1, s2) & 1.10 & 1.29 & \textbf{1.20} \\
+(b) mean of 4 layers, p = 0 & 1.45 & 1.49 & \textbf{1.47} \\
+(c) random subsets, p = 0.5 & 1.58 & 1.35 & \textbf{1.47} \\
+\end{longtable}}
+}
+
+\textbf{What (b) controls for.} (b) and (c) see the same four layers and are deployed with the same
+fusion, the full mean; they differ only in subset sampling during training.
+
+\begin{itemize}
+\tightlist
+\item
+  (c) − (b) isolates the regulariser: \textbf{−0.005}, no effect (p = 0.97 over seeds, 0.95 over pooled episodes).
+\item
+  (b) − (a) isolates the extra layers without any regularisation: \textbf{+0.27}. Both seeds improve,
+  by +0.35 and +0.20. Pooled over episodes the gain is clear (p = 0.002). Over 2 seeds it is not
+  significant (p = 0.11), because 2 seeds can only resolve effects of about 0.5 (Q9).
+\end{itemize}
+
+The +0.27 gain comes from \textbf{multi-layer information}, not from FuseReg's regularisation. With
+the deployed fusion, the regulariser neither helps nor hurts. It is also the best result of the
+whole study (R1 seed 3 = 1.30 still trails both fusions). That fits B4 and Q13: intermediate
+layers carry spatial detail the last layer has partly lost.
+
+\subsection{B4. Rollouts with fusions the policy was not deployed with}\label{b4.-rollouts-with-fusions-the-policy-was-not-deployed-with}
+
+Change vs the deployed 4-layer mean, averaged over the 2 seeds (one SE ≈ 0.09):
+
+{
+{\footnotesize\begin{longtable}{@{}lllllll@{}}
+\toprule\noalign{}
+Rollout layers & 6 & 8 & 10 & 12 & 10 + 12 & 6 + 8 \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+(b) p = 0 & −1.39 & −1.23 & −1.41 & −1.43 & −1.43 & −1.06 \\
+(c) p = 0.5 & −0.07 & −0.05 & −0.07 & \textbf{−0.27} & −0.07 & +0.01 \\
+\end{longtable}}
+}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{(b) collapses} with any partial fusion. It falls to 0.04-0.45, near the floor. Trained only
+  on the exact 4-layer mean, its trunk depends on that combination: a single layer is far out
+  of distribution.
+\item
+  \textbf{(c) degrades gracefully.} Any single layer or pair stays within one SE of the full mean,
+  except \textbf{layer 12 alone (−0.27)}. The last layer, which R1 uses, is the weakest single input
+  to the regularised policy. That is consistent with the B3 gain coming from earlier layers.
+\end{itemize}
+
+Here Proposition 1 shows its practical effect. The penalty does not improve the deployed policy;
+it makes it \textbf{insensitive to which layers it gets}. This is the property the paper claims, and
+it transfers to behaviour cloning. For deployment that robustness is worth having: one could
+drop layers for speed or storage, or tolerate an encoder change, at no cost. It came here at
+no cost in accuracy either.
+
+\subsection{B5. Cost of K layers and how we handled it}\label{b5.-cost-of-k-layers-and-how-we-handled-it}
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4074}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2593}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+(a) / R1: 1 layer
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+(b), (c): 4 layers
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Stored features & 35.6 GB (fp32) & 71.2 GB (fp16; would be 142 GB in fp32) \\
+Encoder per control step (10 envs, idle GPU) & 19.7 ms & 19.9 ms \\
+Precompute, encoder only & 2.2 ms/frame & 2.2 ms/frame \\
+Peak host memory & 60 GB with the original padding (R1); 36 GB with ours (the act\_scale ablation, same encoder) & 70 GB (ours) \\
+Peak GPU memory & 12.7 GB & 13.0 GB \\
+GPU-h per run & 10.3 & 10.4 \\
+\end{longtable}}
+}
+
+\textbf{Encoder time is unchanged.} The intermediate layers come from the same forward pass
+(\texttt{get\_intermediate\_layers}). The trunk is unchanged too, because fusion happens before it.
+
+Storage is the only cost: it grows K×. We handled it in three ways:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  storing features in fp16 (halves it; parity test vs R1's tokens: atol 2e-2);
+\item
+  padding episodes in place in \texttt{TrajectoryEmbeddingDataset} instead of \texttt{pad\_sequence}, which
+  briefly held two copies. Peak host memory for one DINOv2 layer fell from 60 to 36 GB
+  (test: identical output);
+\item
+  limiting K to 4, which is what fits.
+\end{enumerate}
+
+The B5 timings were first measured while another evaluation shared the GPU. We re-measured them
+on an idle GPU and report those; the first log is kept (\texttt{bench\_dino\_layers\_shared\_gpu.log}).

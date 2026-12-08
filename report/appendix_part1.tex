@@ -1,0 +1,335 @@
+\subsection{Q1. What V-JEPA 2 receives, what comes out, what temporal information reaches the policy}\label{q1.-what-v-jepa-2-receives-what-comes-out-what-temporal-information-reaches-the-policy}
+
+\textbf{Input for one observation.} Every frame is encoded on its own. \texttt{VJEPA2Encoder.forward} flattens all leading dimensions into one batch (\texttt{models/encoder/vjepa2.py:43-52}). This holds for both callers: precompute passes a whole episode \texttt{(T,\ V,\ C,\ H,\ W)} (\texttt{utils/inference.py:59-61}) and rollout passes \texttt{(N\_envs,\ V,\ C,\ H,\ W)} (\texttt{train\_policy.py:353-355}). Each 224×224 frame in {[}0, 1{]} then goes through the Hugging Face processor of \texttt{facebook/vjepa2-vitl-fpc64-256} (\texttt{vjepa2.py:13,19,53}), which resizes the shortest edge to 292, center-crops 256×256 (bilinear) and applies ImageNet mean/std. \texttt{do\_rescale=False} keeps the {[}0, 1{]} input from being divided by 255 a second time. The frame is then \textbf{duplicated along time} (\texttt{T\ =\ 2}, \texttt{.repeat(1,\ T,\ 1,\ 1,\ 1)}, \texttt{vjepa2.py:54-55}). So the model receives a 2-frame ``clip'' made of two identical copies of one 256×256 frame. (Verified on the DGX: processor output \texttt{(1,\ N,\ 3,\ 256,\ 256)}, video batch \texttt{(N,\ 2,\ 3,\ 256,\ 256)} with frame 0 == frame 1.)
+
+\textbf{Tokens out.} V-JEPA 2 ViT-L uses patch 16 and tubelet size 2 (model config: \texttt{patch\_size=16}, \texttt{tubelet\_size=2}, \texttt{crop\_size=256}, \texttt{hidden\_size=1024}). Two frames form one tubelet, so the output is 1 × 16 × 16 = \textbf{256 tokens of width 1024} per observation (verified: \texttt{get\_vision\_features} returns \texttt{(N,\ 256,\ 1024)}). This matches \texttt{configs/encoder/vjepa2\_patch.yaml} (\texttt{n\_patches:\ 256}, \texttt{output\_dim:\ 1024}).
+
+\textbf{Temporal information reaching the policy: none from the encoder.} The two frames in the tubelet are identical, so the tokens carry no motion. The only temporal context is the trunk's observation window (\texttt{window\_size}: 5 in \texttt{configs/train\_cube.yaml:16}, 2 in \texttt{configs/train\_cube\_1gpu.yaml}) under the block-causal mask. In this code V-JEPA 2 is used as an image encoder.
+
+\textbf{Where code and paper disagree.}
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.1584}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3465}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4950}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Paper
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Code
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Resolution / tokens & ``for a 224×224 input, the encoder outputs 14×14×1024 patch embeddings'' (App. A.4, item 4), i.e.~196 tokens & resized to 292, center-cropped to 256, \textbf{16×16 = 256 tokens} (\texttt{vjepa2\_patch.yaml}, processor) \\
+Field of view & 224×224 observation & center crop discards \textasciitilde12\% of each image dimension (256/292 kept) --- cube or gripper near the border can be cut \\
+Video model & ``trained on 1M+ hours of videos to learn temporal and physical dynamics'' (App. A.4) & given one frame twice; no temporal input \\
+Frames per observation & not stated & 2 (identical) \\
+Checkpoint & not stated & \texttt{vjepa2-vitl-fpc64-256} (ViT-L, pretrained on 64-frame clips at 256 px) \\
+Cube history & window 5 (App. A.5, Table 9) & 5 in \texttt{train\_cube.yaml:16}, 2 in \texttt{train\_cube\_1gpu.yaml:14} \\
+Cube learning rate (not V-JEPA-specific) & 5 × 10⁻⁵ (Table 9) & \texttt{5.5e-5} (\texttt{train\_cube.yaml:41}) \\
+\end{longtable}}
+}
+
+Smaller code points: \texttt{feature\_key} is only validated, never used to pick an output (\texttt{vjepa2.py:27-30}); \texttt{output\_dim} from the config is overwritten by \texttt{hidden\_size} (\texttt{vjepa2.py:24-25}); the \texttt{einops} pattern names the processor's \texttt{(videos,\ frames)} dimensions \texttt{t\ b} (\texttt{vjepa2.py:55}), which reads backwards but gives the intended \texttt{(N,\ 2,\ C,\ H,\ W)}.
+
+\textbf{Consequence.} The paper's V-JEPA 2 result (Cube 1.36 vs DINOv2 1.35) says nothing about whether temporal context from a video encoder helps, because none was supplied. This is the gap LeVJEPA Mode B tests.
+
+\subsection{Q2. LeVJEPA vs the five encoders}\label{q2.-levjepa-vs-the-five-encoders}
+
+Checkpoints as loaded by the repo: \texttt{dinov2\_vits14} (\texttt{dino.py:13}), \texttt{dinov3-vits16plus-pretrain-lvd1689m} (\texttt{dinov3.py:13}), \texttt{webssl-dino300m-full2b-224} (\texttt{webssl.py:12}), \texttt{vjepa2-vitl-fpc64-256} (\texttt{vjepa2.py:13}), \texttt{siglip2-base-patch16-224} (\texttt{siglip2.py:15}). LeVJEPA facts: arXiv 2608.27395 §3 and the checkpoint's \texttt{config.json} / model card. Baseline facts were checked on 24 Nov against their papers (DINOv2 arXiv 2304.07193, DINOv3 2508.10104, WebSSL 2504.01017, V-JEPA 2 2506.09985, SigLIP 2 2502.14786) and model cards; where a card disagreed, the checkpoint's own config decided (WebSSL's card says ``1536 width, 40 depth'', but the checkpoint's \texttt{config.json} has width 1024, 24 layers, patch 14).
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.0645}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2151}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1720}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2151}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1183}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2151}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Objective → which tokens get a loss
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Pretraining data
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Temporal structure
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Grid × width at 224 px
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Tokens seen: pretraining → in Patch Policy
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{LeVJEPA-1.5-L} (ViT-L/16, 303M) & MSE between local- and global-view \texttt{{[}cls{]}} embeddings + λ·SIGReg (λ = 0.02); \textbf{only \texttt{{[}cls{]}} is supervised, patch tokens get no direct loss} (§3.2) & \textasciitilde5,300 h of video, 1.8M clips: K710, SSv2, Walking Tours, PE-Video & tubelet 1 (one token per patch per frame); \textbf{block-causal} (bidirectional within a frame, causal across frames); factorised 3-D RoPE & 14×14 × 1024 (196) & 16-frame clip at \textasciitilde7.5 fps, 3,136 global tokens with ρ = 0.95 dropped → \textbf{\textasciitilde157 visible} (576 → \textasciitilde29 per local view) → \textbf{196 per frame, all visible}; Mode A = 1 frame, Mode B ≤ 16 frames \\
+DINOv2 ViT-S/14 & DINO on \texttt{{[}cls{]}} + iBOT on masked patch tokens + KoLeo (§4); S distilled from ViT-g (§5) & LVD-142M, 142M curated images (§3) & none (image); learned absolute positions, 1,370 = 1 + 37² entries (sized for 518 px), interpolated (hub model) & 16×16 × 384 (256) & 224-px crops (256 tokens), short 518-px phase at the end (§4) → 256 \\
+DINOv3 ViT-S/16+ (29M) & DINO + iBOT + KoLeo, then Gram anchoring against degrading dense features; distilled from ViT-7B (card) & LVD-1689M: 1.69B curated images from 17B web images (card) & none (image); axial RoPE, 4 register tokens (card; \texttt{dinov3.py:63}) & 14×14 × 384 (196) & 256 px, then high-res adaptation at 512/768 px → 196 \\
+WebSSL-DINO 300M & DINOv2 self-supervised training, no language (card) & MC-2B: 2B MetaCLIP web images (§2.1) & none (image); learned positions (HF \texttt{Dinov2Model}), no registers & 16×16 × 1024 (256) (config: patch 14, width 1024, 24 layers, SwiGLU) & 224 px (card) → 256 \\
+V-JEPA 2 ViT-L/16 (300M) & predictor regresses EMA-target features of masked tubelets, L1 loss ``applied only to the predictions of the masked patches'' (§2.1); no \texttt{{[}cls{]}} & VideoMix22M: curated YT-1B, HowTo100M, Kinetics, SSv2 (\textgreater1M h video) + ImageNet (§2.3) & tubelet 2 × 16 × 16, 3-D RoPE (§2.1); encoder attention unmasked, i.e.~bidirectional (HF implementation) & 16×16 × 1024 at 256 px (the code's crop) & 16 frames at 256 px, cooldown 64 frames (Table 9; card: 64); multiblock masking, spatial scale 0.15--0.7, full temporal extent → \textbf{2 identical frames, 256 tokens} (Q1) \\
+SigLIP 2 ViT-B/16 & sigmoid image--text loss on the MAP-pooled embedding + LocCa decoder (captions, referring expressions), equal weight; self-distillation and masked prediction on patch features in the last 20\% (§2.2--2.3) & WebLI: 10B images, 109 languages (§2.1) & none (image); learned positions (§2.1) & 14×14 × 768 (196) (config: patch 16, width 768) & fixed 224 px (Table 1: B/16, 224, 196) → 196 \\
+\end{longtable}}
+}
+
+\textbf{Predictions for Cube (one per difference):}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \emph{Only \texttt{{[}cls{]}} is supervised} (vs patch-level losses in DINOv2/v3, WebSSL, V-JEPA 2): \textbf{hurts} --- Patch Policy reads patch tokens, and placing cubes needs exact positions that LeVJEPA never trains directly, although its PCA maps show they emerge (Fig. 3).
+\item
+  \emph{Invariance to cropped, colour-jittered local views}: \textbf{hurts} slightly --- it rewards ignoring small shifts, which is the signal precise placement needs.
+\item
+  \emph{Video data, \textasciitilde5,300 h} (vs 142M--10B images, or \textgreater1M h video for V-JEPA 2): \textbf{neutral to slightly hurts} in Mode A (less and less varied appearance data; the paper's own probes trail V-JEPA 2 by \textasciitilde3 points), \textbf{may help} in Mode B (motion-rich clips teach dynamics).
+\item
+  \emph{Tubelet 1} (vs V-JEPA 2's tubelet 2): \textbf{helps} --- one token grid per control step, no duplicated frames, so the encoder can actually receive history.
+\item
+  \emph{Block-causal attention} (vs full attention in V-JEPA 2): \textbf{helps} --- tokens never depend on the future, so they are valid at rollout and can be extended frame by frame without re-encoding.
+\item
+  \emph{3-D RoPE} (vs learned absolute positions in DINOv2, WebSSL, SigLIP 2): \textbf{neutral}, slight help --- handles clips shorter than 16 frames at the episode start without interpolation.
+\item
+  \emph{16-px patches, 196 tokens} (vs 14-px patches, 256 tokens in DINOv2/WebSSL): \textbf{slightly hurts} localisation, but the trunk becomes \textasciitilde30\% cheaper (Q5).
+\item
+  \emph{Width 1024} (vs 384 for DINOv2/v3): \textbf{neutral to helps} --- the best encoder in the paper (WebSSL) is also 1024 wide; the input layer grows 2.7× (Q5).
+\item
+  \emph{Pretraining saw \textasciitilde5\% of tokens per clip; Patch Policy feeds all of them}: \textbf{hurts} a little --- attention statistics at inference differ from pretraining (the paper reports this does not hurt its probes, but they are attentive probes, not a policy).
+\item
+  \emph{Mode A feeds 1-frame clips, pretraining used 16}: \textbf{hurts} Mode A --- out of distribution, and a block-causal encoder gives frame 0 no context; Mode B with 16-frame windows matches pretraining.
+\item
+  \emph{Pretrained at \textasciitilde7.5 fps}: depends on Cube's control rate (Q6) --- if the env runs much faster, a 16-frame window covers far less than 2 s of motion and the encoder sees unusually small motion between frames.
+\end{enumerate}
+
+\textbf{Overall prediction.} Mode A below DINOv2 on Cube (points 1, 2, 7, 9, 10 outweigh 8); Mode B above Mode A; whether Mode B beats DINOv2 is open --- this is what R1--R3 test.
+
+\subsection{Q3. Places that assume one frame → tokens independently}\label{q3.-places-that-assume-one-frame-tokens-independently}
+
+The shared contract is set by the wrappers: \texttt{forward(x{[}...,\ C,\ H,\ W{]})\ →\ {[}...,\ P,\ E{]}}, any leading dimensions flattened into one batch (\texttt{dino.py:39-58}, \texttt{vjepa2.py:39-57}; comment at \texttt{vjepa2.py:40-42}). Every caller relies on it.
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0231}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3468}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2832}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3468}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+File : function (lines)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Assumption
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+With a causal video encoder
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & \texttt{models/encoder/*.py} \texttt{forward} (above); \texttt{multiview\_stack.py:forward} 23-34 & leading dims are independent images & Flattening silently turns the video model into an image model (this \emph{is} Mode A). A wrapper that keeps a time axis breaks callers that pass non-temporal leading dims (rows 6, 10). \\
+2 & \texttt{train\_policy.py:main} 285-292 → \texttt{datasets/core.py:TrajectoryEmbeddingDataset.\_\_init\_\_} 219-243 → \texttt{utils/inference.py:embed\_trajectory\_dataset} 57-61 & a whole episode \texttt{(T,\ V,\ C,\ H,\ W)} can be encoded in one call and stored as one token grid per frame & Either one 33--165-frame clip (far beyond the 16-frame pretraining clips; positions out of range; memory) or per-frame (no temporal context). Storing per frame stays valid only if each frame's tokens were computed with a fixed causal clip rule. \\
+3 & \texttt{datasets/core.py:TrajectorySlicerDataset.\_\_getitem\_\_} 172-195, \texttt{TrajectoryEmbeddingDataset.get\_frames} 251-252 & a window is the stored tokens of frames s\ldots e; short windows padded by repeating frame 0's tokens & Selecting cached causal tokens still works; padding repeats tokens that no clip would produce (Q4). \\
+4 & \texttt{train\_policy.py:main} 546-547 (test), 578-579 (train), \texttt{precompute\_embeddings=false} & encoding the W-frame slice gives the same tokens as precompute & The encoder's context becomes the W = 2-frame slice, and raw-frame padding becomes a frozen video. Tokens differ from the precompute path, so \texttt{true}/\texttt{false} stop being equivalent (the premise of T5 fails in Mode B). \\
+5 & \texttt{train\_policy.py:main} 550-553, 582-583 (\texttt{N\ T\ V\ P\ E\ →\ N\ T\ (V\ P)\ E}, \texttt{ndim\ ==\ 5} asserts) & one P-token grid per input frame & Tubelet \textgreater{} 1 returns T/2 time slots, and a clip-level \texttt{{[}cls{]}} has no per-frame slot: shape error or misaligned timesteps. \\
+6 & \texttt{train\_policy.py:eval\_on\_env.embed} 353-355, used at 375, 392, 420 & encoding the newest frame alone is enough; the leading dim is the env batch & No history at rollout, so tokens differ from training. A wrapper that treats the leading dim as time would silently mix 10 different environments into one clip. \\
+7 & \texttt{train\_policy.py:eval\_on\_env} 369-380, 421 (\texttt{deque} of tokens) & a frame's tokens never change once computed & Fine for a prefix-consistent encoder (T3), but Mode B needs a frame buffer reset per episode. With a sliding window, a frame's tokens depend on where the window starts, so cached tokens may have been computed with a different context than in training. \\
+8 & \texttt{models/vq\_behavior\_transformer/bet.py:BehaviorTransformer.forward} 225-226 (goal: 230-231) & short sequences can be left-padded in token space & Same as row 3, at rollout. \\
+9 & \texttt{configs/encoder/*.yaml} (\texttt{n\_patches}, \texttt{output\_dim}) → \texttt{model.n\_patches}/\texttt{obs\_dim} (\texttt{train\_cube.yaml:78,\ 85}) → \texttt{gpt.py:87,\ 181} (mask, \texttt{wpe}) & a fixed P tokens per timestep & Clip summaries, tubelets or extra context tokens do not fit ``P per frame''; mask and position table must be resized. \\
+10 & \texttt{train\_policy.py:main} 323-335, \texttt{utils/inference.py:67-74} (goal images; LIBERO only) & a goal frame can be encoded alone & A 1-frame clip is out of distribution for a video encoder. Not used for Cube. \\
+11 & \texttt{resources\_test.py:main} 125-130, 184-201 (latency benchmark) & encoder cost = one frame per step & Underestimates Mode B, which encodes a K-frame clip (or updates a cache) per step. Matters for Q12. \\
+\end{longtable}}
+}
+
+The only existing test, \texttt{tests/test\_embedding\_dataset.py}, uses \texttt{nn.Identity} on ready-made token grids and checks storage, so it catches none of these.
+
+\subsection{Q4. First three timesteps: training sample vs rollout}\label{q4.-first-three-timesteps-training-sample-vs-rollout}
+
+Setting: \texttt{train\_cube\_1gpu} (W = \texttt{window\_size} = \texttt{eval\_window\_size} = 2, \texttt{precompute\_embeddings:\ true}, DINOv2 patch, P = 256 tokens, E = 384). \texttt{e\_t} = encoder tokens of frame t, shape (256, 384). The paper's config (W = 5) is in brackets.
+
+\textbf{Training sample.} \texttt{TrajectorySlicerDataset} creates, per episode, W−1 short slices \texttt{(i,\ 0,\ end+1)} at the start (\texttt{datasets/core.py:137-139}) and then full windows \texttt{(i,\ s,\ s+W)} (\texttt{:141-146}). A short slice is left-padded by repeating its first element (\texttt{:175-178}, \texttt{repeat\_start\_to\_length}, \texttt{utils/inference.py:156-167}). The elements are precomputed tokens, each from one frame alone (\texttt{train\_policy.py:285-292}, \texttt{utils/inference.py:59-61}).
+
+\textbf{Rollout.} \texttt{obs\_stack\ =\ deque(maxlen=eval\_window\_size)} starts with the first frame's tokens only (\texttt{train\_policy.py:369-376}) and gains one entry per step (\texttt{:420-421}). The stack is passed as is (\texttt{:380-385}). \texttt{BehaviorTransformer.forward} left-pads any sequence shorter than \texttt{obs\_window\_size} with the same \texttt{repeat\_start\_to\_length} (\texttt{models/vq\_behavior\_transformer/bet.py:225-226}).
+
+{
+{\footnotesize\begin{longtable}{@{}lll@{}}
+\toprule\noalign{}
+t & training sample & rollout: stack → after \texttt{bet.py:225} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+0 & \texttt{{[}e0,\ e0{]}} ({[}e0×5{]}) & \texttt{{[}e0{]}} → \texttt{{[}e0,\ e0{]}} \\
+1 & \texttt{{[}e0,\ e1{]}} ({[}e0×4, e1{]}) & \texttt{{[}e0,\ e1{]}} \\
+2 & \texttt{{[}e1,\ e2{]}} ({[}e0×3, e1, e2{]}) & \texttt{{[}e1,\ e2{]}} \\
+\end{longtable}}
+}
+
+In both cases the trunk receives \texttt{(N,\ W,\ 256,\ 384)} (\texttt{train\_policy.py:582} folds the view dimension), and missing history is filled by \textbf{repeating frame 0}, as if the robot had stood still before the episode began. The trunk embeds positions per (timestep, patch) (\texttt{gpt.py:206-211}), applies the block-causal mask (\texttt{gpt.py:61-69,\ 116}) and keeps the last patch token of each timestep (\texttt{gpt.py:218}); the action is read from the last timestep (for Cube, \texttt{action\_window\_size\ =\ 5}, as an average over the last predicted chunks, \texttt{train\_policy.py:400-405}). Training and rollout therefore match exactly, provided \texttt{eval\_window\_size\ ==\ window\_size} and each \texttt{e\_t} is a function of frame t alone.
+
+\textbf{With a video encoder this is no longer correct as written.}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \emph{Tokens depend on history.} With a causal encoder, the tokens of frame t are f(frames 0..t). Rollout encodes only the newest frame (\texttt{embed}, \texttt{train\_policy.py:353-355,\ 420}), while precompute passes the whole episode in one call (\texttt{utils/inference.py:59-61}). With a wrapper that keeps time, the two paths produce different tokens for the same frame; with a wrapper that flattens time (as \texttt{vjepa2.py:52} does), the encoder is reduced to an image model.
+\item
+  \emph{Clip length.} A whole Cube episode (up to 165 frames) is far longer than the 16-frame clips LeVJEPA saw in pretraining; a sliding window is needed, and training and rollout must cut it identically.
+\item
+  \emph{Padding semantics.} Repeating \texttt{e0} in token space is not the same as encoding a clip of repeated frames: f(o0 \textbar{} o0) ≠ f(o0 \textbar{} nothing). Training and rollout still agree with each other (both pad tokens), but the padded ``history'' does not match anything the encoder produces.
+\item
+  \emph{Two windows.} The trunk's W-frame window now sits on top of tokens that already summarise earlier frames, so the effective history grows (see Q7).
+\end{enumerate}
+
+A temporal mode must therefore keep a frame buffer at rollout, encode it with exactly the clip rule used in precompute, and decide the episode-start rule once for both paths. Test T4 checks this.
+
+\subsection{Q5. VQ-BeT's two stages}\label{q5.-vq-bets-two-stages}
+
+Both stages live in \texttt{BehaviorTransformer} (\texttt{models/vq\_behavior\_transformer/bet.py}). Shapes below are for \texttt{train\_cube\_1gpu}: batch 64, W = \texttt{window\_size} = 2, A\_w = \texttt{action\_window\_size} = 5, \texttt{act\_dim} = 5.
+
+\textbf{Stage 1 --- action tokenizer (residual VQ-VAE).} During epoch 0 every training batch's action sequence \texttt{(64,\ W+A\_w−1\ =\ 6,\ 5)} is unpacked into overlapping chunks \texttt{(64,\ W,\ A\_w,\ 5)} and stored (\texttt{bet.py:148-156,\ 216-223}). Because \texttt{vqvae\_fit\_steps:\ null}, the fit runs at the end of epoch 0 (\texttt{finish\_epoch}, \texttt{bet.py:200-202}): unique chunks \texttt{(M,\ 5,\ 5)} → 1000 passes (\texttt{vqvae\_iters}) at batch 1024 with Adam, lr 1e-3 (\texttt{bet.py:120-124,\ 158-198}), giving G = 2 codebooks × C = 16 codes, latent 512, \texttt{act\_scale} 500. The VQ-VAE is then frozen (\texttt{bet.py:204-208}). Meanwhile the trunk runs forward but its loss is multiplied by 0 (\texttt{bet.py:295-296}), which is why epoch 0 logs loss 0.0 (seen in the Push-T smoke test).
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Input:} actions only. \emph{For LeVJEPA:} nothing changes --- no observation reaches this stage.
+\item
+  \emph{Integration choices that matter:} (a) the codebook is only reproduced exactly if the same action chunks arrive in the same order and the RNG state is the same; a different trunk input size changes how many random numbers initialisation consumes, so the codebooks of R1 and R2/R3 need not be bit-identical even with the same seed. Fitting it once and loading it in every run would remove this confound. (b) A Mode B that changes \texttt{window\_size} or how episode starts are sliced changes the set and count of collected chunks (not their shape). (c) Epoch 0 still runs the trunk on observations, so with online encoding it costs a full encoder pass for no learning.
+\end{itemize}
+
+\textbf{Stage 2 --- trunk + heads.} Input: tokens \texttt{(64,\ W,\ P·V,\ E)} (goal unused, \texttt{goal\_dim:\ 0} → \texttt{"unconditional"}, \texttt{bet.py:89-92,\ 227-228}). GPT: \texttt{wte} Linear(E → 512), learned \texttt{wpe} with \texttt{block\_size\ ·\ n\_patches} rows, \texttt{block\_size\ =\ W\ +\ A\_w\ =\ 7} (\texttt{bet.py:96-97}, \texttt{gpt.py:180-181}), block-causal mask of size (7P)² (\texttt{gpt.py:87}), output = last patch token per timestep \texttt{(64,\ W,\ 256)} (\texttt{gpt.py:218}). Heads: code logits \texttt{(64,\ W,\ 2,\ 16)} and offsets \texttt{(64,\ W,\ 2,\ 16,\ 5,\ 5)} (\texttt{bet.py:130-141,\ 299-311}). Loss: focal on the two codes (×5 and ×0.5) + 10 × L1 offset (\texttt{bet.py:264-281}; \texttt{offset\_loss\_multiplier:\ 10}). Targets come from the frozen VQ-VAE.
+
+{
+{\footnotesize\begin{longtable}{@{}lll@{}}
+\toprule\noalign{}
+& DINOv2 (R1) & LeVJEPA Mode A, patch tokens \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{encoder.output\_dim} → \texttt{model.obs\_dim} (E) & 384 & \textbf{1024} \\
+\texttt{encoder.n\_patches} → \texttt{model.n\_patches} (P) & 256 & \textbf{196} \\
+obs batch & (64, 2, 256, 384) & \textbf{(64, 2, 196, 1024)} \\
+\texttt{wte} weight & 512 × 384 & \textbf{512 × 1024} \\
+\texttt{wpe} rows (7P) & 1792 & \textbf{1372} \\
+mask buffer & 1792² & \textbf{1372²} \\
+trunk sequence per sample (W·P) & 512 & \textbf{392} \\
+stored features per frame (fp32) & 393 KB & \textbf{803 KB} \\
+\end{longtable}}
+}
+
+Only \texttt{configs/encoder/*.yaml} changes; \texttt{model.obs\_dim} and \texttt{model.n\_patches} follow by interpolation (\texttt{train\_cube.yaml:78,\ 85}). Unchanged: \texttt{act\_dim}, \texttt{action\_window\_size}, all \texttt{vqvae\_*}, \texttt{act\_scale}, \texttt{n\_layer}/\texttt{n\_head}/\texttt{n\_embd}, heads, loss weights.
+
+\emph{Integration choices that change the answer:} keeping the \texttt{{[}cls{]}} token (P = 197); pooling or merging tokens (smaller P); feeding several frames or a clip summary per timestep in Mode B (larger P or a different E); a different encoder layer or a layer mix (bonus); a Mode B that sets \texttt{window\_size} = 1 because the encoder already carries history (then \texttt{block\_size}, \texttt{obs\_window\_size}, \texttt{eval\_window\_size} change, and stage 1's chunk set changes as above).
+
+\emph{Need not change but should probably be re-tuned:} input normalisation (no LayerNorm before \texttt{wte}; LeVJEPA token norms differ from DINOv2's --- D1 decides); \texttt{optim.lr} 5.5e-5 and \texttt{weight\_decay} (a 2.7× wider input layer); \texttt{n\_embd} 512 (now a 1024 → 512 bottleneck); \texttt{dropout} (0); \texttt{epochs} (convergence speed may differ); \texttt{window\_size} itself (Q7).
+
+\subsection{Q6. Four ways to integrate LeVJEPA}\label{q6.-four-ways-to-integrate-levjepa}
+
+\textbf{Shared numbers.} Cube training split (seed 42, 90\%, \texttt{split\_traj\_datasets}): 495 episodes, \textbf{73,671 frames}, longest 165; \texttt{TrajectoryEmbeddingDataset} pads every episode to 165 (\texttt{datasets/core.py:241}), i.e.~81,675 frame slots. One LeVJEPA frame = 196 × 1024 values = 0.80 MB fp32 / 0.40 MB fp16. Trunk window W = 2, \texttt{block\_size} = W + 5 = 7. Each of the 8 attention layers keeps its own mask buffer of (7P)² floats (\texttt{gpt.py:87-91}). Environment: control step 0.05 s = \textbf{20 Hz} (\texttt{envs/cube/manipspace\_env.py:32}), and the dataset stores every control step (\texttt{utils/generate\_manipspace.py:139-160}). LeVJEPA was pretrained on 16-frame clips at \textbf{\textasciitilde7.5 fps} (≈ 2.1 s). Encoder cost unit ``1×'' = one ViT-L/16 pass over one 224² frame (≈ 61 GFLOP), ×10 envs per control step.
+
+\textbf{Check of the storage arithmetic:} for DINOv2 the same formula gives 29.0 GB unpadded + 32.1 GB padded = 61 GB held at once at the end of precompute; the measured peak was 60.7 GiB (Part 0.3).
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1531}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1340}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2344}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2344}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.0670}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1770}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\textbf{I1 --- per-frame (image-style)}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\textbf{I2 --- causal sliding window, re-encoded}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\textbf{I3 --- causal streaming with a KV cache}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\textbf{I4 --- I2/I3 + clip \texttt{{[}cls{]}}}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\textbf{I5 --- stack K per-frame grids per timestep}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Tokens for step t are a function of & o\_t only (1-frame clip) & o\_\{t−s(K−1)\}, \ldots, o\_t (last frame's tokens of a K-frame clip, stride s) & o\_0 \ldots{} o\_t of the episode (cache never evicts), or of the current chunk (cache reset every K) & as I2/I3, plus the \texttt{{[}cls{]}} that read that clip & o\_\{t−K+1\}, \ldots, o\_t, each encoded alone (I1) \\
+Tokens / step → trunk sequence (W = 2) & 196 → 392 & 196 → 392 & 196 → 392 & 197 → 394 & 196K → 392K (K = 4: 1,568; K = 16: 6,272) \\
+Precompute once per frame? & yes & yes (each frame from its own window) & yes, one streaming pass per episode & yes & yes (I1 features, stacked at load time) \\
+Train-set storage (unpadded / padded, fp16) & 29.6 / 32.8 GB (fp32: 59.1 / 65.6 GB) & same as I1 & same as I1 & +0.5\% & same as I1 if stacked on the fly \\
+Peak at end of precompute (unpadded + padded held together) & fp32 ≈ 125 GB --- \textbf{does not fit} in 121 GiB; fp16 ≈ 62 GB & same & same & same & same \\
+Trunk peak, training, batch 64 (mask buffers) & 9.7 GiB measured (8 × 1372² × 4 B = 60 MB) & same & same & ≈ same (61 MB) & K = 4: \textasciitilde35--40 GiB est. (0.96 GB); K = 16: \textgreater100 GiB, masks alone 15.4 GB --- \textbf{infeasible} \\
+Encoder cost / control step & \textbf{1×} & \textasciitilde11× for K = 8, \textasciitilde30× for K = 16 (whole clip re-encoded each step) & \textasciitilde1--2× with a cache (one new frame attends to cached keys); grows with t if the cache never evicts & as I2/I3 (+1 query) & 1× \\
+First steps of an episode & trunk pads with repeated frame-0 tokens (unchanged, Q4) & shorter clip of t+1 sampled frames (RoPE accepts any length); same rule in precompute and rollout & natural: the cache starts empty; identical in both paths if precompute streams episodes the same way & as I2/I3 & pad the stack with frame-0 tokens \\
+Control rate vs 7.5 fps & irrelevant (no time axis) & at s = 1 a 16-frame window covers 0.8 s and motion per frame is 2.7× smaller than in pretraining; s = 3 gives 6.7 fps and spans 45 control steps (2.25 s) & same choice of s; with s = 3, three interleaved streams (one per phase), each advancing every 3rd step & as I2/I3 & encoder sees no time; the trunk sees K frames at 20 Hz \\
+\end{longtable}}
+}
+
+Notes on the rows:
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Prefix consistency decides whether caching is exact.} Block-causal attention means a frame's tokens never depend on later frames, so encoding frames 0..k inside a longer clip should equal encoding the clip cut at k (T3). A cache that never evicts is then exact. \textbf{Evicting the oldest frame is not}: the cached keys of the remaining frames were computed while attending to the evicted one, so they differ from a fresh window. A sliding window therefore means re-encoding (I2) or resetting chunks (I3 with resets: exact and cheap, but context drops to zero every K frames).
+\item
+  \emph{I3 without eviction} runs to 165 frames (55 at s = 3), 3--10× longer than the 16-frame pretraining clips: RoPE positions beyond the training range.
+\item
+  \emph{I5} gives the trunk history without temporal encoding. It is the trunk-window approach with more frames, and its cost explodes quadratically.
+\item
+  \emph{Pooling} (one vector per frame) is ruled out: the paper's WebSSL CLS row falls from 1.68 to 0.23 on Cube.
+\item
+  fp16 or bf16 storage (or a disk-backed array) is required for any LeVJEPA mode; fp32 as the code currently stores it (\texttt{datasets/core.py:241}) cannot fit.
+\end{itemize}
+
+\textbf{Choice for Mode B.} I2 with K = 8 and s = 3 (≈ 1.1 s of history at ≈ pretraining frame spacing): exact by construction, identical rule in precompute and rollout, no cache-eviction subtlety, and \textasciitilde11× encoder cost per step. That is affordable: one 8-frame window ≈ 0.68 TFLOP, so precompute ≈ 73,671 × 0.68 ≈ 50 PFLOP (tens of minutes on GB10, once per run), and rollout ≈ 6.8 TFLOP per control step for 10 envs (both to be measured in Part 2). If T3 shows exact prefix consistency, I3 with chunk resets is the cheaper fallback.
+
+\subsection{\texorpdfstring{Q7. Effective temporal receptive field, the mask, \texttt{window\_size=1}}{Q7. Effective temporal receptive field, the mask, window\_size=1}}\label{q7.-effective-temporal-receptive-field-the-mask-window_size1}
+
+\textbf{Receptive field.} The trunk's mask is block-causal: full attention among the P patches of one timestep, causal across timesteps (\texttt{gpt.py:61-69,\ 116}). Its output for timestep t is the last patch token (\texttt{gpt.py:218}), which therefore sees frames t−W+1 \ldots{} t.
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Image-style (Mode A):} \texttt{e\_t} depends on frame t only, so one prediction sees \textbf{W frames} (2 in \texttt{train\_cube\_1gpu.yaml:14}, 5 in \texttt{train\_cube.yaml:16}).
+\item
+  \emph{Temporal (Mode B):} \texttt{e\_t} already depends on the encoder's context of K frames (t−K+1 \ldots{} t; K ≤ 16 for the released checkpoint, or the whole episode with a growing cache). One prediction sees \textbf{W + K − 1 frames}.
+\item
+  \emph{Action chunking adds to both.} The executed action averages the chunks predicted at the last \texttt{action\_window\_size} = 5 steps (\texttt{train\_policy.py:400-405}), so it depends on frames back to t−(A\_w−1)−(W−1): \textbf{W + A\_w − 1 = 6 frames} for Mode A at W = 2, and W + A\_w + K − 2 for Mode B.
+\item
+  At the episode start the field is cut off and filled with repeated frame 0 (Q4).
+\end{itemize}
+
+\textbf{Is the trunk mask still necessary? Yes, in both modes.} The loss supervises every timestep in the window, not only the last: logits and offsets for all W positions enter the focal and L1 losses (\texttt{bet.py:258-264}). Without the mask, the prediction at position t−1 could attend to frame t, i.e.~to the future relative to its own action target. The training objective would become easier than the task, and only the last position (the one used at rollout, \texttt{train\_policy.py:401,\ 417}) would be evaluated honestly. A causal encoder does not remove this: \texttt{e\_t} contains frame t, so position t−1 attending to it still leaks the future. The mask would be unnecessary only if the loss were restricted to the last timestep.
+
+\textbf{\texttt{window\_size\ =\ 1}.}
+
+\begin{itemize}
+\tightlist
+\item
+  \emph{Image-style:} the policy sees one frame. No velocity or history from observations; only action chunk averaging carries anything across steps. The mask becomes irrelevant (a single block).
+\item
+  \emph{Temporal:} the trunk still sees one timestep, but those tokens summarise K frames, so \textbf{all temporal context comes from the encoder}. Mode A at W = 1 vs Mode B at W = 1 is therefore the cleanest test of the task's question: the trunk cannot add history, so any difference comes from the encoder's temporal context.
+\end{itemize}
+
+\textbf{Why this matters more for the single-GPU Cube config.} \texttt{train\_cube\_1gpu} shortens the Cube window from 5 to 2 to fit memory (\texttt{README.md:155-156}; \texttt{train\_cube\_1gpu.yaml:14-16}). With W = 2 the trunk's own history is a single extra frame, so the baseline R1 has little temporal context, and W = 1 vs W = 2 is a small step. A Mode B gain at W = 2 could simply recover history that the paper's W = 5 already gives an image encoder, rather than show something a video encoder adds. In the paper's config the trunk already integrates 5 frames, so a video encoder must add information beyond that. This motivates R4: Mode A vs Mode B at W = 1 (isolates encoder context), or Mode A at W = 5 (does trunk history alone explain a Mode B gain?).
+
+\subsection{\texorpdfstring{Q8. How \texttt{train\_policy.py} arrives at its final number}{Q8. How train\_policy.py arrives at its final number}}\label{q8.-how-train_policy.py-arrives-at-its-final-number}
+
+\textbf{Checkpoints.} The current model is evaluated in the simulator every \texttt{eval\_on\_env\_freq} epochs (\texttt{train\_policy.py:477}, \texttt{(epoch\ +\ 1)\ \%\ eval\_on\_env\_freq\ ==\ 0}; 5 in \texttt{train\_cube\_1gpu.yaml}), i.e.~at epochs 4, 9, \ldots, 199, before that epoch's training. A final evaluation follows the last epoch (\texttt{:617-622}). 41 evaluations in total.
+
+\textbf{Episodes.} 100 per evaluation (\texttt{num\_env\_evals}, \texttt{num\_final\_evals} in \texttt{train\_cube.yaml}), run as 10 batches of 10 parallel envs (\texttt{:364}). The code intends fixed episodes: env seeds are reset to \texttt{cfg.seed\ +\ 0\ …\ 9} at the start of every evaluation (\texttt{:363}). \textbf{The seeding has no effect.} \texttt{CubeWrapper.seed} only sets an RNG on the wrapper (\texttt{envs/cube/cube\_env.py:980-984}), and \texttt{reset} calls the inner env without a seed (\texttt{:905}), so the initial cube placement (sampled from the inner env's \texttt{np\_random}, e.g.~\texttt{:593-616}) is not controlled. Checked on the DGX with the real \texttt{SubprocVectorEnv} (\texttt{tools/check\_eval\_seeds.py}): two evaluations with identical seeds start from different scenes (mean absolute pixel difference 0.033--0.039 per env, the same size as between two unseeded resets, 0.045). So every evaluation draws a fresh, unreproducible set of 100 initial states, in every run.
+
+\textbf{Seeds.} One training seed per run (\texttt{:145}); the script does not aggregate over seeds.
+
+\textbf{Statistic.} Per evaluation, the mean of \texttt{entered} over 100 episodes (\texttt{:495}). The logged final result is the \textbf{maximum} over all evaluations (\texttt{:655}, \texttt{max({[}x{[}"entered\ mean"{]}\ for\ x\ in\ metrics\_history{]})}). The paper describes the same selection: ``We select the best-performing checkpoint for each run'' (Sec. 3.3).
+
+\textbf{Implications.} (1) Biased upward: the maximum of \textasciitilde41 noisy 100-episode means. With a per-episode s.d. near 0.8, one evaluation has a standard error near 0.08, and the maximum of many such draws sits well above the mean --- comparable to or larger than the gaps between encoders in the paper's table. (2) Selection and reporting use the same evaluation: the reported maximum is scored on exactly the episodes that made it the maximum; there is no held-out evaluation. (3) The bias depends on how noisy each run's learning curve is, so it need not be equal across encoders. (4) Because seeding does not work, no number is reproducible, and two encoders are never compared on the same initial states (unpaired comparison, extra variance).
+
+\textbf{What I report.} Both numbers, labelled: (a) the script's \texttt{final\_eval\_on\_env} (max), and (b) \texttt{model\_final.pt}, chosen in advance, evaluated on a fixed set of initial states shared by all runs, with the seed passed to the inner env's \texttt{reset(seed=…)} so that it actually takes effect (verified by the same check), ≥100 episodes, mean ± s.d. over three training seeds.

@@ -1,0 +1,2 @@
+dino_patch: tokens per frame (256, 384) torch.float32; encoder 56.8 ms per control step (10 envs), precompute 5.07 ms/frame; stored features 35.6 GB (90,530 padded frames)
+dino_layers_patch: tokens per frame (1024, 384) torch.float16; encoder 59.9 ms per control step (10 envs), precompute 4.93 ms/frame; stored features 71.2 GB (90,530 padded frames)

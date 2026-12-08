@@ -1,0 +1,37 @@
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Encoder feature_key: x_norm_patchtokens
+Using cache found in ~/.cache/torch/hub/facebookresearch_dinov2_b48308a
+  @autocast(enabled = False)
+  @autocast(enabled = False)
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+
+batch 1/10: entered [2, 2, 0, 0, 0, 2, 2, 2, 0, 1] (running mean 1.100)
+batch 2/10: entered [2, 1, 0, 2, 2, 2, 2, 1, 2, 0] (running mean 1.250)
+batch 3/10: entered [0, 2, 1, 2, 2, 0, 0, 0, 1, 1] (running mean 1.133)
+batch 4/10: entered [2, 1, 0, 0, 0, 2, 0, 2, 0, 2] (running mean 1.075)
+batch 5/10: entered [0, 2, 1, 2, 1, 0, 0, 1, 2, 2] (running mean 1.080)
+batch 6/10: entered [2, 2, 0, 2, 2, 0, 2, 1, 2, 2] (running mean 1.150)
+batch 7/10: entered [2, 2, 2, 2, 2, 2, 2, 2, 0, 2] (running mean 1.243)
+batch 8/10: entered [2, 2, 2, 0, 1, 2, 0, 0, 0, 2] (running mean 1.225)
+batch 9/10: entered [1, 2, 2, 2, 2, 1, 2, 2, 0, 2] (running mean 1.267)
+batch 10/10: entered [2, 2, 2, 0, 2, 0, 1, 2, 2, 2] (running mean 1.290)
+~/lazar_zadatak/patch_policy/outputs/R1_dinov2_s2: entered 1.290 +- 0.088 (SE) over 100 episodes; both cubes 0.57; encoder 54.2 ms and policy 84.1 ms per control step (10 envs); 9.0 min; videos: ['failure', 'success']

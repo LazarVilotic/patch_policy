@@ -1,0 +1,5 @@
+T3' (Cube episode 0, frames 0, 3, ..., 21): dropping frame 0 changes the tokens of frame k = 1..7 by ['0.3%', '0.3%', '0.2%', '0.1%', '0.1%', '0.1%', '0.1%'] of their variation (max |diff| ['0.01', '0.00', '0.01', '0.00', '0.00', '0.00', '0.00'])
+PASSED
+T3' (Cube episode 0, frames 0, 3, ..., 21): dropping frame 0 changes the tokens of frame k = 1..7 by ['137.5%', '42.7%', '29.3%', '22.9%', '19.1%', '17.0%', '17.0%'] of their variation (max |diff| ['6.39', '1.72', '1.05', '1.24', '1.05', '0.95', '1.22'])
+PASSED
+======================= 2 passed, 8 deselected in 51.58s =======================

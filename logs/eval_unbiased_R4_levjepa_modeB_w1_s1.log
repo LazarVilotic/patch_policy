@@ -1,0 +1,35 @@
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+  @autocast(enabled = False)
+  @autocast(enabled = False)
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+batch 1/10: entered [2, 0, 0, 0, 0, 1, 0, 2, 1, 0] (running mean 0.600)
+batch 2/10: entered [0, 1, 1, 2, 0, 2, 2, 2, 0, 2] (running mean 0.900)
+batch 3/10: entered [0, 0, 2, 0, 2, 2, 0, 0, 0, 1] (running mean 0.833)
+batch 4/10: entered [2, 1, 1, 0, 0, 2, 0, 0, 0, 2] (running mean 0.825)
+batch 5/10: entered [0, 1, 2, 2, 0, 0, 1, 0, 2, 1] (running mean 0.840)
+batch 6/10: entered [2, 2, 2, 2, 0, 0, 1, 0, 2, 2] (running mean 0.917)
+batch 7/10: entered [2, 2, 0, 0, 0, 1, 0, 0, 0, 0] (running mean 0.857)
+batch 8/10: entered [0, 2, 0, 0, 2, 2, 2, 2, 2, 2] (running mean 0.925)
+batch 9/10: entered [2, 0, 2, 2, 2, 1, 2, 2, 0, 2] (running mean 0.989)
+batch 10/10: entered [1, 2, 0, 2, 2, 0, 0, 2, 0, 2] (running mean 1.000)
+~/lazar_zadatak/patch_policy/outputs/R4_levjepa_modeB_w1_s1: entered 1.000 +- 0.093 (SE) over 100 episodes; both cubes 0.43; encoder 905.5 ms and policy 24.5 ms per control step (10 envs); 48.1 min; videos: ['failure', 'success']

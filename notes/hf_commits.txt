@@ -1,0 +1,13 @@
+## galilai-group/LeVJEPA-1.5-Large (model)
+current sha: 7479a97b2313ae8da4a1341f371e23d3b99f1f59  last_modified: 2026-11-05 18:21:06+00:00
+  7479a97b2313 2026-11-05 18:21:06+00:00 | Update README.md
+  49599c3d290a 2026-11-05 18:16:57+00:00 | Fixing weights
+  23f70913328e 2026-11-04 08:53:41+00:00 | Update README.md
+  6608c152d38f 2026-11-03 17:36:31+00:00 | LeVJEPA 1.5 Large encoder
+## gaoyuezhou/patch-policy-datasets (dataset)
+current sha: 1bf160e203b639f059c6533c4b1c30f1a018ec83  last_modified: 2026-07-21 19:54:32+00:00
+  1bf160e203b6 2026-07-21 19:54:32+00:00 | Add files using upload-large-folder tool
+  e976679e925f 2026-07-21 19:50:32+00:00 | Add files using upload-large-folder tool
+  4025fb2f01ae 2026-07-21 19:34:15+00:00 | Add files using upload-large-folder tool
+  39d625ca448d 2026-07-21 19:18:19+00:00 | Add files using upload-large-folder tool
+  6e2a6bd18cd0 2026-07-21 19:15:43+00:00 | initial commit

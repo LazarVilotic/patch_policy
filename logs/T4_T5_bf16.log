@@ -1,0 +1,5 @@
+T4: max |training - rollout| over t = 0..44: envs (ep0, ep1) 0.0e+00, 0.0e+00; after reset, swapped (ep1, ep0) over t = 0..22: 0.0e+00, 0.0e+00; without reset, frame 0 of the next episode differs by 7.8e+00
+PASSED
+T5: 33 windows from episodes [0, 1] (2 padded at an episode start), max |obs_true - obs_false| = 0.0e+00; actions and goals identical
+PASSED
+============================== 2 passed in 54.33s ==============================

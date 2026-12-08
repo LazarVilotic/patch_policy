@@ -1,0 +1,6 @@
+T5: 33 windows from episodes [0, 1] (2 padded at an episode start), max |obs_true - obs_false| = 0.0e+00; actions and goals identical
+PASSED
+tests/test_token_stats.py::test_mode_A_tokens_are_standardised PASSED
+tests/test_token_stats.py::test_mode_B_paths_still_agree_with_stats PASSED
+tests/test_token_stats.py::test_stats_of_the_other_mode_are_refused PASSED
+======================== 4 passed in 284.84s (0:04:44) =========================

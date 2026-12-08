@@ -1,0 +1,17 @@
+defaults: matmul.allow_tf32 = False  float32_matmul_precision = highest
+~/lazar_zadatak/patch_policy/models/vq_behavior_transformer/vector_quantize_pytorch/vector_quantize_pytorch.py:436: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+~/lazar_zadatak/patch_policy/models/vq_behavior_transformer/vector_quantize_pytorch/vector_quantize_pytorch.py:619: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+number of parameters: 26.47M
+{"shape": "dinov2_s14 (R1)", "mode": "fp32", "s_per_it": 1.468, "first_loss": 59.328, "peak_gpu_gib": 19.23}
+number of parameters: 26.47M
+{"shape": "dinov2_s14 (R1)", "mode": "tf32", "s_per_it": 1.256, "first_loss": 59.329, "peak_gpu_gib": 19.22}
+number of parameters: 26.47M
+{"shape": "dinov2_s14 (R1)", "mode": "bf16", "s_per_it": 1.101, "first_loss": 59.332, "peak_gpu_gib": 18.04}
+number of parameters: 26.58M
+{"shape": "levjepa_l16 patch (R2)", "mode": "fp32", "s_per_it": 1.048, "first_loss": 59.844, "peak_gpu_gib": 14.17}
+number of parameters: 26.58M
+{"shape": "levjepa_l16 patch (R2)", "mode": "tf32", "s_per_it": 0.892, "first_loss": 59.846, "peak_gpu_gib": 14.17}
+number of parameters: 26.58M
+{"shape": "levjepa_l16 patch (R2)", "mode": "bf16", "s_per_it": 0.799, "first_loss": 59.827, "peak_gpu_gib": 12.96}

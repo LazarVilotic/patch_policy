@@ -1,0 +1,20 @@
+run: outputs/cube/2026-11-24/12-04-27  checkpoint: snapshot.pt  seed 42
+codebook: 2 residual groups x 16 codes; 495 training episodes, 73,671 windows
+74,166 unique chunks -> the last VQ mini-batch had 438 chunks: that is all the logged n_different_codes was computed on
+
+all training chunks (weighted as in the training loss): 147,342 chunks
+  group 0: 1/16 codes used, perplexity 1.00, most frequent code 100.0%
+           counts [0, 147342, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  group 1: 1/16 codes used, perplexity 1.00, most frequent code 100.0%
+           counts [0, 0, 0, 147342, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  combinations: 1/256 used, perplexity 1.00
+
+unique training chunks (what the VQ-VAE was fit on): 74,166 chunks
+  group 0: 1/16 codes used, perplexity 1.00, most frequent code 100.0%
+           counts [0, 74166, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  group 1: 1/16 codes used, perplexity 1.00, most frequent code 100.0%
+           counts [0, 0, 0, 74166, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  combinations: 1/256 used, perplexity 1.00
+
+reconstruction from codes only: MAE 0.3182 vs 0.3206 for always predicting the mean chunk (ratio 0.99; 1.0 = codes carry no information)
+verdict (heuristic: every group perplexity >= 4): SUSPECT (few codes in use)

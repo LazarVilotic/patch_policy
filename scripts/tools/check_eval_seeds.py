@@ -1,8 +1,10 @@
 """Q8 check: does every evaluation in train_policy.py start from the same initial states?
 Replicates eval_on_env's seeding (train_policy.py:363) with the real SubprocVectorEnv and Cube env,
 and compares the first observation of each episode across two evaluations and across training seeds."""
+import os
 import sys
-sys.path.insert(0, "/home/user/lazar_zadatak/patch_policy")
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # scripts/tools/ -> repo root
+sys.path.insert(0, REPO)
 import numpy as np, hydra
 from omegaconf import OmegaConf
 from hydra import initialize_config_dir, compose
@@ -10,7 +12,7 @@ from envs.venv import SubprocVectorEnv
 
 def main():
     OmegaConf.register_new_resolver("eval", eval, replace=True)
-    with initialize_config_dir(config_dir="/home/user/lazar_zadatak/patch_policy/configs", version_base="1.2"):
+    with initialize_config_dir(config_dir=os.path.join(REPO, "configs"), version_base="1.2"):
         cfg = compose(config_name="train_cube_1gpu_forced")
     env_fn = lambda: hydra.utils.instantiate(cfg.env.gym)
     N = 3

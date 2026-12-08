@@ -1,0 +1,6 @@
+# LaTeX build products (REPORT.pdf in the repository root is the deliverable)
+*.aux
+*.log
+*.out
+*.toc
+main.pdf

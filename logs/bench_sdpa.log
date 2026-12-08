@@ -1,0 +1,23 @@
+~/lazar_zadatak/patch_policy/models/vq_behavior_transformer/vector_quantize_pytorch/vector_quantize_pytorch.py:436: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+~/lazar_zadatak/patch_policy/models/vq_behavior_transformer/vector_quantize_pytorch/vector_quantize_pytorch.py:619: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+dropout in attention: number of parameters: 26.47M
+0.0
+{"check": "equivalence_fp32", "out_max_abs": 1.430511474609375e-06, "out_rel": 6.958408675927785e-07, "grad_wte_rel": 6.59772410926962e-07, "grad_attn_rel": 1.1059411235692096e-06}
+number of parameters: 26.47M
+{"shape": "dinov2 (256x384)", "attn": "orig", "prec": "fp32", "s_per_it": 1.467, "first_loss": 59.328, "peak_gpu_gib": 19.47}
+number of parameters: 26.47M
+{"shape": "dinov2 (256x384)", "attn": "orig", "prec": "bf16", "s_per_it": 1.1, "first_loss": 59.332, "peak_gpu_gib": 18.29}
+number of parameters: 26.47M
+{"shape": "dinov2 (256x384)", "attn": "sdpa", "prec": "fp32", "s_per_it": 1.009, "first_loss": 59.328, "peak_gpu_gib": 15.48}
+number of parameters: 26.47M
+{"shape": "dinov2 (256x384)", "attn": "sdpa", "prec": "bf16", "s_per_it": 0.684, "first_loss": 59.332, "peak_gpu_gib": 12.3}
+number of parameters: 26.58M
+{"shape": "levjepa (196x1024)", "attn": "orig", "prec": "fp32", "s_per_it": 1.047, "first_loss": 59.844, "peak_gpu_gib": 14.42}
+number of parameters: 26.58M
+{"shape": "levjepa (196x1024)", "attn": "orig", "prec": "bf16", "s_per_it": 0.793, "first_loss": 59.827, "peak_gpu_gib": 13.2}
+number of parameters: 26.58M
+{"shape": "levjepa (196x1024)", "attn": "sdpa", "prec": "fp32", "s_per_it": 0.785, "first_loss": 59.844, "peak_gpu_gib": 12.12}
+number of parameters: 26.58M
+{"shape": "levjepa (196x1024)", "attn": "sdpa", "prec": "bf16", "s_per_it": 0.53, "first_loss": 59.827, "peak_gpu_gib": 9.68}

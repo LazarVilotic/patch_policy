@@ -1,0 +1,65 @@
+=== start Tue Nov 24 09:32:23 AM CET 2026
+=== [1/4] datasets Tue Nov 24 09:32:23 AM CET 2026
+[33m⚠️  Warning: 'huggingface-cli download' is deprecated. Use 'hf download' instead.[0m
+Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]Downloading 'cube_dataset.zip' to '.cache/huggingface/download/3DTfdAlQvlEkbeUCvSFxuI7T1rw=.d507ad5fddc2f16ac18c46f656ce37f4b30a70ccb62cd4469647c4abc81bc7e3.incomplete'
+Downloading 'pusht_dataset.zip' to '.cache/huggingface/download/c85UnnSfjHV7IH_WaBWexpZL-n0=.d8ffa355187fdc9807d9dca77b131d471dc431255dcdf5946758d4fee083b59b.incomplete'
+Download complete. Moving file to pusht_dataset.zip
+Fetching 2 files:  50%|█████     | 1/2 [00:06<00:06,  6.77s/it]Download complete. Moving file to cube_dataset.zip
+Fetching 2 files: 100%|██████████| 2/2 [03:28<00:00, 104.34s/it]Fetching 2 files: 100%|██████████| 2/2 [03:28<00:00, 104.34s/it]
+~/lazar_zadatak/data
+-rw-rw-r-- 1 <user> <user> 2346285907 Nov 24 09:35 cube_dataset.zip
+-rw-rw-r-- 1 <user> <user>   63184285 Nov 24 09:32 pusht_dataset.zip
+=== [2/4] unzip Tue Nov 24 09:35:52 AM CET 2026
+unzipped pusht_dataset.zip
+unzipped cube_dataset.zip
+3.7G	pusht_dataset
+51G	cube_dataset
+=== [3/4] LeVJEPA checkpoint Tue Nov 24 09:38:24 AM CET 2026
+[33m⚠️  Warning: 'huggingface-cli download' is deprecated. Use 'hf download' instead.[0m
+Fetching 6 files:   0%|          | 0/6 [00:00<?, ?it/s]Downloading 'model.safetensors' to 'LeVJEPA-1.5-Large/.cache/huggingface/download/xGOKKLRSlIhH692hSVvI1-gpoa8=.97865db825d8ca2b0d39e66cd12d2d41477e9304ab959116cbcddc1c0206f820.incomplete'
+Downloading 'README.md' to 'LeVJEPA-1.5-Large/.cache/huggingface/download/Xn7B-BWUGOee2Y6hCZtEhtFu4BE=.684f473c41ec1a9f808ba964e2181a5af883f382.incomplete'
+Downloading 'config.json' to 'LeVJEPA-1.5-Large/.cache/huggingface/download/8_PA_wEVGiVa2goH2H4KQOQpvVY=.e81e53d2fa9521a5df56bc2d9be1e5ec758c1ccc.incomplete'
+Downloading 'configuration_levjepa.py' to 'LeVJEPA-1.5-Large/.cache/huggingface/download/B7CAVrPJZ5GUxl-avkTEs7_JSS8=.79c5667937d3bdadd0d37bae92fd2dc0faab7967.incomplete'
+Downloading '.gitattributes' to 'LeVJEPA-1.5-Large/.cache/huggingface/download/wPaCkH-WbT7GsmxMKKrNZTV4nSM=.a6344aac8c09253b3b630fb776ae94478aa0275b.incomplete'
+Downloading 'modeling_levjepa.py' to 'LeVJEPA-1.5-Large/.cache/huggingface/download/6wzYAOLjY7iAkgBD2HOaHmyAhrQ=.8178de2c1db65f05cfd044c2589abaa9e4e6d953.incomplete'
+Download complete. Moving file to LeVJEPA-1.5-Large/README.md
+Fetching 6 files:  17%|█▋        | 1/6 [00:00<00:02,  2.49it/s]Download complete. Moving file to LeVJEPA-1.5-Large/config.json
+Download complete. Moving file to LeVJEPA-1.5-Large/configuration_levjepa.py
+Download complete. Moving file to LeVJEPA-1.5-Large/.gitattributes
+Download complete. Moving file to LeVJEPA-1.5-Large/modeling_levjepa.py
+Download complete. Moving file to LeVJEPA-1.5-Large/model.safetensors
+Fetching 6 files: 100%|██████████| 6/6 [01:42<00:00, 17.17s/it]Fetching 6 files: 100%|██████████| 6/6 [01:42<00:00, 17.17s/it]
+~/lazar_zadatak/checkpoints/LeVJEPA-1.5-Large
+total 1184088
+drwxrwxr-x 3 <user> <user>       4096 Nov 24 09:40 .
+drwxrwxr-x 3 <user> <user>       4096 Nov 24 09:40 ..
+drwxrwxr-x 3 <user> <user>       4096 Nov 24 09:38 .cache
+-rw-rw-r-- 1 <user> <user>        576 Nov 24 09:38 config.json
+-rw-rw-r-- 1 <user> <user>       1575 Nov 24 09:38 configuration_levjepa.py
+-rw-rw-r-- 1 <user> <user>       1519 Nov 24 09:38 .gitattributes
+-rw-rw-r-- 1 <user> <user>      35892 Nov 24 09:38 modeling_levjepa.py
+-rw-rw-r-- 1 <user> <user> 1212429888 Nov 24 09:40 model.safetensors
+-rw-rw-r-- 1 <user> <user>       6412 Nov 24 09:38 README.md
+=== [4/4] hashes and HF commits Tue Nov 24 09:40:07 AM CET 2026
+d8ffa355187fdc9807d9dca77b131d471dc431255dcdf5946758d4fee083b59b  data/pusht_dataset.zip
+d507ad5fddc2f16ac18c46f656ce37f4b30a70ccb62cd4469647c4abc81bc7e3  data/cube_dataset.zip
+97865db825d8ca2b0d39e66cd12d2d41477e9304ab959116cbcddc1c0206f820  checkpoints/LeVJEPA-1.5-Large/model.safetensors
+4116cab6f850ac22791ee4c58537c4679fec399f9642564c4492d834f4b6a91f  checkpoints/LeVJEPA-1.5-Large/config.json
+5c26d2597ffddc51840129f49011e1f9567bcf68119b897725c2b28e36df2b1f  checkpoints/LeVJEPA-1.5-Large/README.md
+3c8756c0afd578610c9ce7e4874e3cd8326b8a69a4767ad4ff82f0210a9e5df6  checkpoints/LeVJEPA-1.5-Large/configuration_levjepa.py
+11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361  checkpoints/LeVJEPA-1.5-Large/.gitattributes
+764b1f208732e42889d717e2427295d1efd2f6e6c2b59a321671703572390efc  checkpoints/LeVJEPA-1.5-Large/modeling_levjepa.py
+## galilai-group/LeVJEPA-1.5-Large (model)
+current sha: 7479a97b2313ae8da4a1341f371e23d3b99f1f59  last_modified: 2026-11-05 18:21:06+00:00
+  7479a97b2313 2026-11-05 18:21:06+00:00 | Update README.md
+  49599c3d290a 2026-11-05 18:16:57+00:00 | Fixing weights
+  23f70913328e 2026-11-04 08:53:41+00:00 | Update README.md
+  6608c152d38f 2026-11-03 17:36:31+00:00 | LeVJEPA 1.5 Large encoder
+## gaoyuezhou/patch-policy-datasets (dataset)
+current sha: 1bf160e203b639f059c6533c4b1c30f1a018ec83  last_modified: 2026-07-21 19:54:32+00:00
+  1bf160e203b6 2026-07-21 19:54:32+00:00 | Add files using upload-large-folder tool
+  e976679e925f 2026-07-21 19:50:32+00:00 | Add files using upload-large-folder tool
+  4025fb2f01ae 2026-07-21 19:34:15+00:00 | Add files using upload-large-folder tool
+  39d625ca448d 2026-07-21 19:18:19+00:00 | Add files using upload-large-folder tool
+  6e2a6bd18cd0 2026-07-21 19:15:43+00:00 | initial commit
+=== done Tue Nov 24 09:40:10 AM CET 2026

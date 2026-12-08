@@ -1,0 +1,550 @@
+=== start Tue Nov 24 12:33:28 AM CET 2026
+=== [1/4] torch (cu130, aarch64) Tue Nov 24 12:33:29 AM CET 2026
+Looking in indexes: https://download.pytorch.org/whl/cu130
+Collecting torch
+  Using cached torch-2.14.1%2Bcu130-cp312-cp312-manylinux_2_28_aarch64.whl.metadata (37 kB)
+Collecting torchvision
+  Using cached torchvision-0.29.1%2Bcu130-cp312-cp312-manylinux_2_28_aarch64.whl.metadata (5.7 kB)
+Collecting filelock (from torch)
+  Using cached filelock-4.2.4-py3-none-any.whl.metadata (2.0 kB)
+Requirement already satisfied: typing-extensions>=4.10.0 in ./.local/lib/python3.12/site-packages (from torch) (4.16.0)
+Requirement already satisfied: setuptools>=77.0.3 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch) (84.2.1)
+Collecting sympy>=1.13.3 (from torch)
+  Using cached sympy-1.14.0-py3-none-any.whl.metadata (12 kB)
+Collecting networkx>=2.5.1 (from torch)
+  Using cached networkx-3.7-py3-none-any.whl.metadata (6.7 kB)
+Collecting jinja2 (from torch)
+  Using cached jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+Collecting fsspec>=0.8.5 (from torch)
+  Using cached fsspec-2026.9.0-py3-none-any.whl.metadata (10 kB)
+Collecting cuda-toolkit==13.0.3 (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading cuda_toolkit-13.0.3.0-py2.py3-none-any.whl (2.5 kB)
+Collecting cuda-bindings<14,>=13.0.3 (from torch)
+  Using cached cuda_bindings-13.4.4-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl.metadata (2.4 kB)
+Collecting nvidia-cudnn-cu13==9.24.0.43 (from torch)
+  Downloading nvidia_cudnn_cu13-9.24.0.43-py3-none-manylinux_2_27_aarch64.whl (651.0 MB)
+Collecting nvidia-cusparselt-cu13==0.8.1 (from torch)
+  Downloading nvidia_cusparselt_cu13-0.8.1-py3-none-manylinux2014_aarch64.whl (221.1 MB)
+Collecting nvidia-nccl-cu13==2.30.7 (from torch)
+  Using cached nvidia_nccl_cu13-2.30.7-py3-none-manylinux_2_18_aarch64.whl.metadata (2.1 kB)
+Collecting nvidia-nvshmem-cu13==3.4.5 (from torch)
+  Downloading nvidia_nvshmem_cu13-3.4.5-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (60.2 MB)
+Collecting triton~=3.8.0 (from torch)
+  Using cached triton-3.8.0-cp312-cp312-linux_aarch64.whl.metadata (978 bytes)
+Collecting nvidia-cublas==13.1.1.3.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_cublas-13.1.1.3-py3-none-manylinux_2_27_aarch64.whl (542.8 MB)
+Collecting nvidia-cuda-nvrtc==13.0.88.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_cuda_nvrtc-13.0.88-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (43.0 MB)
+Collecting nvidia-cuda-runtime==13.0.96.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_cuda_runtime-13.0.96-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (2.3 MB)
+Collecting nvidia-cufft==12.0.0.61.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_cufft-12.0.0.61-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (214.1 MB)
+Collecting nvidia-nvjitlink<14,>=13.0.88 (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_nvjitlink-13.4.92-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (40.4 MB)
+Collecting nvidia-cufile==1.15.1.6.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_cufile-1.15.1.6-py3-none-manylinux_2_27_aarch64.whl (1.1 MB)
+Collecting nvidia-cuda-cupti==13.0.85.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_cuda_cupti-13.0.85-py3-none-manylinux_2_25_aarch64.whl (10.3 MB)
+Collecting nvidia-curand==10.4.0.35.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_curand-10.4.0.35-py3-none-manylinux_2_27_aarch64.whl (62.0 MB)
+Collecting nvidia-cusolver==12.0.4.66.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_cusolver-12.0.4.66-py3-none-manylinux_2_27_aarch64.whl (223.5 MB)
+Collecting nvidia-cusparse==12.6.3.3.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_cusparse-12.6.3.3-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (162.2 MB)
+Collecting nvidia-nvtx==13.0.85.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch)
+  Downloading nvidia_nvtx-13.0.85-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (148 kB)
+Collecting cuda-pathfinder>=1.4.2 (from cuda-bindings<14,>=13.0.3->torch)
+  Using cached cuda_pathfinder-1.8.4-py3-none-any.whl.metadata (1.9 kB)
+Collecting numpy (from torchvision)
+  Using cached numpy-2.5.4-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (6.6 kB)
+Collecting pillow!=8.3.*,>=5.3.0 (from torchvision)
+  Using cached pillow-13.0.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (9.1 kB)
+Collecting mpmath<1.4,>=1.1.0 (from sympy>=1.13.3->torch)
+  Using cached mpmath-1.3.0-py3-none-any.whl.metadata (8.6 kB)
+Collecting MarkupSafe>=2.0 (from jinja2->torch)
+  Using cached markupsafe-3.0.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (2.7 kB)
+Using cached torch-2.14.1%2Bcu130-cp312-cp312-manylinux_2_28_aarch64.whl (454.0 MB)
+Using cached nvidia_nccl_cu13-2.30.7-py3-none-manylinux_2_18_aarch64.whl (216.0 MB)
+Using cached cuda_bindings-13.4.4-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl (6.5 MB)
+Using cached triton-3.8.0-cp312-cp312-linux_aarch64.whl (225.2 MB)
+Using cached torchvision-0.29.1%2Bcu130-cp312-cp312-manylinux_2_28_aarch64.whl (7.6 MB)
+Using cached cuda_pathfinder-1.8.4-py3-none-any.whl (62 kB)
+Using cached fsspec-2026.9.0-py3-none-any.whl (221 kB)
+Using cached networkx-3.7-py3-none-any.whl (2.1 MB)
+Using cached pillow-13.0.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl (6.5 MB)
+Using cached sympy-1.14.0-py3-none-any.whl (6.3 MB)
+Using cached mpmath-1.3.0-py3-none-any.whl (536 kB)
+Using cached filelock-4.2.4-py3-none-any.whl (162 kB)
+Using cached jinja2-3.1.6-py3-none-any.whl (134 kB)
+Using cached markupsafe-3.0.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (24 kB)
+Using cached numpy-2.5.4-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl (15.7 MB)
+Installing collected packages: nvidia-cusparselt-cu13, mpmath, cuda-toolkit, triton, sympy, pillow, nvidia-nvtx, nvidia-nvshmem-cu13, nvidia-nvjitlink, nvidia-nccl-cu13, nvidia-curand, nvidia-cufile, nvidia-cuda-runtime, nvidia-cuda-nvrtc, nvidia-cuda-cupti, numpy, networkx, MarkupSafe, fsspec, filelock, cuda-pathfinder, nvidia-cusparse, nvidia-cufft, nvidia-cublas, jinja2, cuda-bindings, nvidia-cusolver, nvidia-cudnn-cu13, torch, torchvision
+Successfully installed MarkupSafe-3.0.3 cuda-bindings-13.4.4 cuda-pathfinder-1.8.4 cuda-toolkit-13.0.3.0 filelock-4.2.4 fsspec-2026.9.0 jinja2-3.1.6 mpmath-1.3.0 networkx-3.7 numpy-2.5.4 nvidia-cublas-13.1.1.3 nvidia-cuda-cupti-13.0.85 nvidia-cuda-nvrtc-13.0.88 nvidia-cuda-runtime-13.0.96 nvidia-cudnn-cu13-9.24.0.43 nvidia-cufft-12.0.0.61 nvidia-cufile-1.15.1.6 nvidia-curand-10.4.0.35 nvidia-cusolver-12.0.4.66 nvidia-cusparse-12.6.3.3 nvidia-cusparselt-cu13-0.8.1 nvidia-nccl-cu13-2.30.7 nvidia-nvjitlink-13.4.92 nvidia-nvshmem-cu13-3.4.5 nvidia-nvtx-13.0.85 pillow-13.0.0 sympy-1.14.0 torch-2.14.1+cu130 torchvision-0.29.1+cu130 triton-3.8.0
+=== [2/4] GPU check Tue Nov 24 12:37:18 AM CET 2026
+torch 2.14.1+cu130 cuda 13.0
+available True
+device NVIDIA GB10 capability (12, 1)
+arch list ['sm_80', 'sm_90', 'sm_100', 'sm_110', 'sm_120']
+matmul max err vs cpu: 0.00014495849609375
+=== [3/4] Patch Policy packages Tue Nov 24 12:37:20 AM CET 2026
+Collecting numpy<2
+  Using cached numpy-1.26.4-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl.metadata (62 kB)
+Collecting einops==0.8.2
+  Using cached einops-0.8.2-py3-none-any.whl.metadata (13 kB)
+Collecting omegaconf==2.3.0
+  Downloading omegaconf-2.3.0-py3-none-any.whl.metadata (3.9 kB)
+Collecting hydra-core>=1.3.2
+  Downloading hydra_core-1.3.8-py3-none-any.whl.metadata (5.7 kB)
+Collecting accelerate
+  Downloading accelerate-1.16.0-py3-none-any.whl.metadata (19 kB)
+Collecting transformers==4.57.6
+  Downloading transformers-4.57.6-py3-none-any.whl.metadata (43 kB)
+Collecting timm==1.0.27
+  Downloading timm-1.0.27-py3-none-any.whl.metadata (40 kB)
+Collecting huggingface_hub==0.36.2
+  Downloading huggingface_hub-0.36.2-py3-none-any.whl.metadata (15 kB)
+Collecting gymnasium==1.1.1
+  Downloading gymnasium-1.1.1-py3-none-any.whl.metadata (9.4 kB)
+Collecting mujoco==3.2.7
+  Downloading mujoco-3.2.7-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl.metadata (44 kB)
+Collecting ogbench==1.2.1
+  Downloading ogbench-1.2.1-py3-none-any.whl.metadata (946 bytes)
+Collecting dm_control==1.0.27
+  Downloading dm_control-1.0.27-py3-none-any.whl.metadata (1.6 kB)
+Collecting pymunk==6.8.0
+  Downloading pymunk-6.8.0.tar.gz (3.0 MB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting shapely
+  Using cached shapely-2.2.0-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl.metadata (6.7 kB)
+Collecting pygame
+  Downloading pygame-2.6.1-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl.metadata (12 kB)
+Collecting opencv-python
+  Downloading opencv_python-5.1.0.95-cp37-abi3-manylinux_2_28_aarch64.whl.metadata (20 kB)
+Collecting scikit-image
+  Downloading scikit_image-0.26.0-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl.metadata (15 kB)
+Collecting scikit-learn
+  Downloading scikit_learn-1.9.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (9.3 kB)
+Collecting zarr
+  Downloading zarr-3.4.2-py3-none-any.whl.metadata (5.8 kB)
+Collecting imageio
+  Downloading imageio-2.38.2-py3-none-any.whl.metadata (9.7 kB)
+Collecting imageio-ffmpeg
+  Downloading imageio_ffmpeg-0.8.1-py3-none-manylinux_2_28_aarch64.whl.metadata (1.5 kB)
+Collecting diffusers
+  Downloading diffusers-0.43.0-py3-none-any.whl.metadata (20 kB)
+Collecting matplotlib
+  Downloading matplotlib-3.11.2-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl.metadata (80 kB)
+Collecting prettytable
+  Downloading prettytable-3.19.0-py3-none-any.whl.metadata (37 kB)
+Collecting lxml
+  Using cached lxml-6.1.3-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl.metadata (3.3 kB)
+Collecting cloudpickle
+  Downloading cloudpickle-3.1.3-py3-none-any.whl.metadata (7.1 kB)
+Collecting absl-py
+  Using cached absl_py-2.5.1-py3-none-any.whl.metadata (3.3 kB)
+Requirement already satisfied: pillow in ./lazar_zadatak/.env/lib/python3.12/site-packages (13.0.0)
+Collecting tqdm
+  Using cached tqdm-4.70.1-py3-none-any.whl.metadata (57 kB)
+Collecting wandb
+  Downloading wandb-0.31.2-py3-none-manylinux_2_28_aarch64.whl.metadata (12 kB)
+Collecting pytest
+  Downloading pytest-9.2.0-py3-none-any.whl.metadata (7.9 kB)
+Collecting psutil
+  Using cached psutil-7.2.2-cp36-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (22 kB)
+Collecting safetensors
+  Using cached safetensors-0.8.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl.metadata (4.2 kB)
+Collecting antlr4-python3-runtime==4.9.* (from omegaconf==2.3.0)
+  Downloading antlr4-python3-runtime-4.9.3.tar.gz (117 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting PyYAML>=5.1.0 (from omegaconf==2.3.0)
+  Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (2.3 kB)
+Requirement already satisfied: filelock in ./lazar_zadatak/.env/lib/python3.12/site-packages (from transformers==4.57.6) (4.2.4)
+Requirement already satisfied: packaging>=20.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from transformers==4.57.6) (26.3)
+Collecting regex!=2019.12.17 (from transformers==4.57.6)
+  Downloading regex-2026.11.19-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (40 kB)
+Collecting requests (from transformers==4.57.6)
+  Using cached requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+Collecting tokenizers<=0.23.0,>=0.22.0 (from transformers==4.57.6)
+  Using cached tokenizers-0.22.2-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl.metadata (7.3 kB)
+Requirement already satisfied: fsspec>=2023.5.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from huggingface_hub==0.36.2) (2026.9.0)
+Collecting hf-xet<2.0.0,>=1.1.3 (from huggingface_hub==0.36.2)
+  Using cached hf_xet-1.8.0-cp38-abi3-manylinux_2_28_aarch64.whl.metadata (4.9 kB)
+Requirement already satisfied: typing-extensions>=3.7.4.3 in ./.local/lib/python3.12/site-packages (from huggingface_hub==0.36.2) (4.16.0)
+Requirement already satisfied: torch in ./lazar_zadatak/.env/lib/python3.12/site-packages (from timm==1.0.27) (2.14.1+cu130)
+Requirement already satisfied: torchvision in ./lazar_zadatak/.env/lib/python3.12/site-packages (from timm==1.0.27) (0.29.1+cu130)
+Collecting farama-notifications>=0.0.1 (from gymnasium==1.1.1)
+  Using cached farama_notifications-0.0.6-py3-none-any.whl.metadata (729 bytes)
+Collecting etils[epath] (from mujoco==3.2.7)
+  Downloading etils-1.15.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting glfw (from mujoco==3.2.7)
+  Using cached glfw-2.11.0-py2.py3-none-manylinux_2_28_aarch64.whl.metadata (5.5 kB)
+Collecting pyopengl (from mujoco==3.2.7)
+  Using cached pyopengl-3.1.10-py3-none-any.whl.metadata (3.3 kB)
+Collecting dm-env (from dm_control==1.0.27)
+  Using cached dm_env-1.6-py3-none-any.whl.metadata (966 bytes)
+Collecting dm-tree!=0.1.2 (from dm_control==1.0.27)
+  Using cached dm_tree-0.1.10-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl.metadata (2.6 kB)
+Collecting labmaze (from dm_control==1.0.27)
+  Downloading labmaze-1.0.6-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl.metadata (274 bytes)
+Collecting protobuf>=3.19.4 (from dm_control==1.0.27)
+  Using cached protobuf-7.36.2-cp310-abi3-manylinux2014_aarch64.whl.metadata (595 bytes)
+Collecting pyparsing>=3.0.0 (from dm_control==1.0.27)
+  Downloading pyparsing-3.3.3-py3-none-any.whl.metadata (5.9 kB)
+Requirement already satisfied: setuptools!=50.0.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from dm_control==1.0.27) (84.2.1)
+Collecting scipy (from dm_control==1.0.27)
+  Using cached scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (62 kB)
+Collecting cffi>=1.15.0 (from pymunk==6.8.0)
+  Using cached cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl.metadata (2.5 kB)
+INFO: pip is looking at multiple versions of opencv-python to determine which version is compatible with other requirements. This could take a while.
+Collecting opencv-python
+  Downloading opencv_python-5.0.0.93-cp37-abi3-manylinux_2_28_aarch64.whl.metadata (19 kB)
+  Downloading opencv_python-4.14.0.94-cp37-abi3-manylinux_2_28_aarch64.whl.metadata (19 kB)
+  Downloading opencv_python-4.13.0.92-cp37-abi3-manylinux_2_28_aarch64.whl.metadata (19 kB)
+  Downloading opencv_python-4.13.0.90-cp37-abi3-manylinux_2_28_aarch64.whl.metadata (19 kB)
+  Downloading opencv_python-4.12.0.88-cp37-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl.metadata (19 kB)
+  Downloading opencv_python-4.11.0.86-cp37-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl.metadata (20 kB)
+Requirement already satisfied: networkx>=3.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from scikit-image) (3.7)
+Collecting tifffile>=2022.8.12 (from scikit-image)
+  Downloading tifffile-2026.11.16-py3-none-any.whl.metadata (33 kB)
+Collecting lazy-loader>=0.4 (from scikit-image)
+  Downloading lazy_loader-0.6-py3-none-any.whl.metadata (6.0 kB)
+Collecting joblib>=1.4.0 (from scikit-learn)
+  Downloading joblib-1.6.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting narwhals>=2.0.1 (from scikit-learn)
+  Downloading narwhals-2.29.0-py3-none-any.whl.metadata (15 kB)
+Collecting threadpoolctl>=3.5.0 (from scikit-learn)
+  Downloading threadpoolctl-3.8.0-py3-none-any.whl.metadata (29 kB)
+Collecting donfig>=0.8 (from zarr)
+  Downloading donfig-0.8.1.post1-py3-none-any.whl.metadata (5.0 kB)
+Collecting google-crc32c>=1.5 (from zarr)
+  Downloading google_crc32c-1.9.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl.metadata (2.2 kB)
+Collecting msgspec>=0.19 (from zarr)
+  Using cached msgspec-0.22.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (6.0 kB)
+Collecting numcodecs!=0.17.0,>=0.16.6 (from zarr)
+  Downloading numcodecs-0.17.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (3.2 kB)
+INFO: pip is looking at multiple versions of zarr to determine which version is compatible with other requirements. This could take a while.
+Collecting zarr
+  Downloading zarr-3.4.1-py3-none-any.whl.metadata (5.8 kB)
+  Downloading zarr-3.4.0-py3-none-any.whl.metadata (5.8 kB)
+  Downloading zarr-3.3.0-py3-none-any.whl.metadata (4.9 kB)
+  Downloading zarr-3.2.1-py3-none-any.whl.metadata (8.7 kB)
+  Downloading zarr-3.2.0-py3-none-any.whl.metadata (8.7 kB)
+  Downloading zarr-3.1.6-py3-none-any.whl.metadata (8.6 kB)
+  Downloading zarr-3.1.5-py3-none-any.whl.metadata (10 kB)
+Collecting importlib_metadata (from diffusers)
+  Downloading importlib_metadata-10.2.0-py3-none-any.whl.metadata (4.6 kB)
+INFO: pip is looking at multiple versions of diffusers to determine which version is compatible with other requirements. This could take a while.
+Collecting diffusers
+  Downloading diffusers-0.42.1-py3-none-any.whl.metadata (20 kB)
+  Downloading diffusers-0.42.0-py3-none-any.whl.metadata (20 kB)
+  Using cached diffusers-0.41.0-py3-none-any.whl.metadata (20 kB)
+  Downloading diffusers-0.40.0-py3-none-any.whl.metadata (20 kB)
+Collecting httpx<1.0.0 (from diffusers)
+  Using cached httpx-0.28.1-py3-none-any.whl.metadata (7.1 kB)
+Collecting diffusers
+  Downloading diffusers-0.39.0-py3-none-any.whl.metadata (20 kB)
+Collecting anyio (from httpx<1.0.0->diffusers)
+  Using cached anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+Collecting certifi (from httpx<1.0.0->diffusers)
+  Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+Collecting httpcore==1.* (from httpx<1.0.0->diffusers)
+  Using cached httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
+Collecting idna (from httpx<1.0.0->diffusers)
+  Using cached idna-3.20-py3-none-any.whl.metadata (7.2 kB)
+Collecting h11>=0.16 (from httpcore==1.*->httpx<1.0.0->diffusers)
+  Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+Collecting contourpy>=1.0.1 (from matplotlib)
+  Downloading contourpy-1.4.0-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl.metadata (3.8 kB)
+Collecting cycler>=0.10 (from matplotlib)
+  Downloading cycler-0.12.1-py3-none-any.whl.metadata (3.8 kB)
+Collecting fonttools>=4.28.2 (from matplotlib)
+  Downloading fonttools-4.68.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (139 kB)
+Collecting kiwisolver>=1.3.1 (from matplotlib)
+  Downloading kiwisolver-1.5.1-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl.metadata (5.2 kB)
+Collecting python-dateutil>=2.7 (from matplotlib)
+  Using cached python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+Collecting wcwidth>=0.3.5 (from prettytable)
+  Downloading wcwidth-0.9.5-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl.metadata (26 kB)
+Collecting click>=8.2.0 (from wandb)
+  Using cached click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+Collecting cwevals==0.0.1b3 (from wandb)
+  Downloading cwevals-0.0.1b3-py3-none-any.whl.metadata (13 kB)
+Collecting opentelemetry-api>=1.43.0 (from wandb)
+  Using cached opentelemetry_api-1.45.2-py3-none-any.whl.metadata (1.4 kB)
+Collecting opentelemetry-exporter-otlp-proto-common>=1.43.0 (from wandb)
+  Using cached opentelemetry_exporter_otlp_proto_common-1.45.2-py3-none-any.whl.metadata (1.8 kB)
+Collecting opentelemetry-sdk>=1.43.0 (from wandb)
+  Using cached opentelemetry_sdk-1.45.2-py3-none-any.whl.metadata (1.6 kB)
+Collecting platformdirs (from wandb)
+  Downloading platformdirs-4.14.8-py3-none-any.whl.metadata (5.7 kB)
+Collecting pydantic<3,>=2.6 (from wandb)
+  Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+Collecting xxhash>=3.0.0 (from wandb)
+  Using cached xxhash-4.1.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (18 kB)
+Collecting distro<2,>=1.7.0 (from cwevals==0.0.1b3->wandb)
+  Downloading distro-1.9.0-py3-none-any.whl.metadata (6.8 kB)
+Collecting sniffio (from cwevals==0.0.1b3->wandb)
+  Using cached sniffio-1.3.1-py3-none-any.whl.metadata (3.9 kB)
+Collecting annotated-types>=0.6.0 (from pydantic<3,>=2.6->wandb)
+  Using cached annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+Collecting pydantic-core==2.50.5 (from pydantic<3,>=2.6->wandb)
+  Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl.metadata (6.6 kB)
+Collecting typing-inspection>=0.4.4 (from pydantic<3,>=2.6->wandb)
+  Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+Collecting charset_normalizer<4,>=2 (from requests->transformers==4.57.6)
+  Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (43 kB)
+Collecting urllib3<3,>=1.26 (from requests->transformers==4.57.6)
+  Using cached urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+Collecting iniconfig>=2 (from pytest)
+  Downloading iniconfig-2.3.1-py3-none-any.whl.metadata (2.8 kB)
+Collecting pluggy<2,>=1.6 (from pytest)
+  Downloading pluggy-1.7.0-py3-none-any.whl.metadata (5.0 kB)
+Collecting pygments>=2.15 (from pytest)
+  Using cached pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+Collecting pycparser (from cffi>=1.15.0->pymunk==6.8.0)
+  Using cached pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+INFO: pip is looking at multiple versions of contourpy to determine which version is compatible with other requirements. This could take a while.
+Collecting contourpy>=1.0.1 (from matplotlib)
+  Downloading contourpy-1.3.3-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl.metadata (5.5 kB)
+Collecting attrs>=18.2.0 (from dm-tree!=0.1.2->dm_control==1.0.27)
+  Using cached attrs-26.1.0-py3-none-any.whl.metadata (8.8 kB)
+Collecting wrapt>=1.11.2 (from dm-tree!=0.1.2->dm_control==1.0.27)
+  Downloading wrapt-2.5.2-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (7.6 kB)
+INFO: pip is looking at multiple versions of numcodecs to determine which version is compatible with other requirements. This could take a while.
+Collecting numcodecs>=0.14 (from zarr)
+  Downloading numcodecs-0.17.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (3.2 kB)
+  Downloading numcodecs-0.16.6-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl.metadata (3.4 kB)
+Collecting opentelemetry-proto==1.45.2 (from opentelemetry-exporter-otlp-proto-common>=1.43.0->wandb)
+  Using cached opentelemetry_proto-1.45.2-py3-none-any.whl.metadata (2.3 kB)
+Collecting opentelemetry-semantic-conventions==0.66b2 (from opentelemetry-sdk>=1.43.0->wandb)
+  Using cached opentelemetry_semantic_conventions-0.66b2-py3-none-any.whl.metadata (2.4 kB)
+Collecting tzdata (from python-dateutil>=2.7->matplotlib)
+  Using cached tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+INFO: pip is looking at multiple versions of scipy to determine which version is compatible with other requirements. This could take a while.
+Collecting scipy (from dm_control==1.0.27)
+  Downloading scipy-1.18.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (62 kB)
+  Downloading scipy-1.17.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (62 kB)
+INFO: pip is looking at multiple versions of tifffile to determine which version is compatible with other requirements. This could take a while.
+Collecting tifffile>=2022.8.12 (from scikit-image)
+  Downloading tifffile-2026.11.12-py3-none-any.whl.metadata (33 kB)
+  Downloading tifffile-2026.11.8-py3-none-any.whl.metadata (35 kB)
+  Downloading tifffile-2026.10.15-py3-none-any.whl.metadata (34 kB)
+  Downloading tifffile-2026.9.20-py3-none-any.whl.metadata (34 kB)
+  Downloading tifffile-2026.9.15-py3-none-any.whl.metadata (33 kB)
+  Downloading tifffile-2026.9.9-py3-none-any.whl.metadata (33 kB)
+  Downloading tifffile-2026.8.23-py3-none-any.whl.metadata (34 kB)
+INFO: pip is still looking at multiple versions of tifffile to determine which version is compatible with other requirements. This could take a while.
+  Downloading tifffile-2026.8.16-py3-none-any.whl.metadata (34 kB)
+  Downloading tifffile-2026.7.31-py3-none-any.whl.metadata (33 kB)
+  Downloading tifffile-2026.7.14-py3-none-any.whl.metadata (33 kB)
+  Downloading tifffile-2026.6.1-py3-none-any.whl.metadata (33 kB)
+  Downloading tifffile-2026.5.15-py3-none-any.whl.metadata (32 kB)
+INFO: This is taking longer than usual. You might need to provide the dependency resolver with stricter constraints to reduce runtime. See https://pip.pypa.io/warnings/backtracking for guidance. If you want to abort this run, press Ctrl + C.
+  Downloading tifffile-2026.5.2-py3-none-any.whl.metadata (32 kB)
+  Downloading tifffile-2026.4.11-py3-none-any.whl.metadata (31 kB)
+  Downloading tifffile-2026.3.3-py3-none-any.whl.metadata (31 kB)
+Requirement already satisfied: sympy>=1.13.3 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch->timm==1.0.27) (1.14.0)
+Requirement already satisfied: jinja2 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch->timm==1.0.27) (3.1.6)
+Requirement already satisfied: cuda-toolkit==13.0.3 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (13.0.3.0)
+Requirement already satisfied: cuda-bindings<14,>=13.0.3 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch->timm==1.0.27) (13.4.4)
+Requirement already satisfied: nvidia-cudnn-cu13==9.24.0.43 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch->timm==1.0.27) (9.24.0.43)
+Requirement already satisfied: nvidia-cusparselt-cu13==0.8.1 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch->timm==1.0.27) (0.8.1)
+Requirement already satisfied: nvidia-nccl-cu13==2.30.7 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch->timm==1.0.27) (2.30.7)
+Requirement already satisfied: nvidia-nvshmem-cu13==3.4.5 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch->timm==1.0.27) (3.4.5)
+Requirement already satisfied: triton~=3.8.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from torch->timm==1.0.27) (3.8.0)
+Requirement already satisfied: nvidia-cublas==13.1.1.3.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (13.1.1.3)
+Requirement already satisfied: nvidia-cuda-nvrtc==13.0.88.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (13.0.88)
+Requirement already satisfied: nvidia-cuda-runtime==13.0.96.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (13.0.96)
+Requirement already satisfied: nvidia-cufft==12.0.0.61.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (12.0.0.61)
+Requirement already satisfied: nvidia-nvjitlink<14,>=13.0.88 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (13.4.92)
+Requirement already satisfied: nvidia-cufile==1.15.1.6.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (1.15.1.6)
+Requirement already satisfied: nvidia-cuda-cupti==13.0.85.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (13.0.85)
+Requirement already satisfied: nvidia-curand==10.4.0.35.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (10.4.0.35)
+Requirement already satisfied: nvidia-cusolver==12.0.4.66.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (12.0.4.66)
+Requirement already satisfied: nvidia-cusparse==12.6.3.3.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (12.6.3.3)
+Requirement already satisfied: nvidia-nvtx==13.0.85.* in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,curand,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.0.3; platform_system == "Linux"->torch->timm==1.0.27) (13.0.85)
+Requirement already satisfied: cuda-pathfinder>=1.4.2 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from cuda-bindings<14,>=13.0.3->torch->timm==1.0.27) (1.8.4)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from sympy>=1.13.3->torch->timm==1.0.27) (1.3.0)
+Collecting zipp (from etils[epath]->mujoco==3.2.7)
+  Downloading zipp-4.1.2-py3-none-any.whl.metadata (3.6 kB)
+Collecting lazy-importer>=0.1 (from importlib_metadata->diffusers)
+  Downloading lazy_importer-0.1.0-py3-none-any.whl.metadata (7.3 kB)
+Requirement already satisfied: MarkupSafe>=2.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from jinja2->torch->timm==1.0.27) (3.0.3)
+Using cached einops-0.8.2-py3-none-any.whl (65 kB)
+Downloading omegaconf-2.3.0-py3-none-any.whl (79 kB)
+Downloading transformers-4.57.6-py3-none-any.whl (12.0 MB)
+Downloading huggingface_hub-0.36.2-py3-none-any.whl (566 kB)
+Downloading timm-1.0.27-py3-none-any.whl (2.6 MB)
+Downloading gymnasium-1.1.1-py3-none-any.whl (965 kB)
+Downloading mujoco-3.2.7-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl (6.1 MB)
+Downloading ogbench-1.2.1-py3-none-any.whl (8.9 MB)
+Downloading dm_control-1.0.27-py3-none-any.whl (56.3 MB)
+Using cached numpy-1.26.4-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl (13.9 MB)
+Using cached hf_xet-1.8.0-cp38-abi3-manylinux_2_28_aarch64.whl (4.1 MB)
+Using cached tokenizers-0.22.2-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl (3.3 MB)
+Downloading hydra_core-1.3.8-py3-none-any.whl (168 kB)
+Downloading accelerate-1.16.0-py3-none-any.whl (389 kB)
+Using cached shapely-2.2.0-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl (2.2 MB)
+Downloading pygame-2.6.1-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl (13.6 MB)
+Downloading opencv_python-4.11.0.86-cp37-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl (42.2 MB)
+Downloading scikit_image-0.26.0-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl (13.1 MB)
+Downloading scikit_learn-1.9.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl (8.9 MB)
+Downloading zarr-3.1.5-py3-none-any.whl (284 kB)
+Downloading imageio-2.38.2-py3-none-any.whl (328 kB)
+Downloading imageio_ffmpeg-0.8.1-py3-none-manylinux_2_28_aarch64.whl (61.0 MB)
+Downloading diffusers-0.39.0-py3-none-any.whl (5.6 MB)
+Using cached httpx-0.28.1-py3-none-any.whl (73 kB)
+Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
+Downloading matplotlib-3.11.2-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl (10.7 MB)
+Downloading prettytable-3.19.0-py3-none-any.whl (37 kB)
+Using cached lxml-6.1.3-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl (5.0 MB)
+Downloading cloudpickle-3.1.3-py3-none-any.whl (22 kB)
+Using cached absl_py-2.5.1-py3-none-any.whl (137 kB)
+Using cached tqdm-4.70.1-py3-none-any.whl (80 kB)
+Downloading wandb-0.31.2-py3-none-manylinux_2_28_aarch64.whl (19.0 MB)
+Downloading cwevals-0.0.1b3-py3-none-any.whl (261 kB)
+Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+Downloading distro-1.9.0-py3-none-any.whl (20 kB)
+Using cached protobuf-7.36.2-cp310-abi3-manylinux2014_aarch64.whl (344 kB)
+Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+Downloading pydantic_core-2.50.5-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (2.1 MB)
+Using cached requests-2.34.2-py3-none-any.whl (73 kB)
+Downloading charset_normalizer-3.5.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (239 kB)
+Using cached idna-3.20-py3-none-any.whl (69 kB)
+Using cached urllib3-2.8.0-py3-none-any.whl (135 kB)
+Downloading pytest-9.2.0-py3-none-any.whl (411 kB)
+Downloading pluggy-1.7.0-py3-none-any.whl (27 kB)
+Using cached psutil-7.2.2-cp36-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (156 kB)
+Using cached safetensors-0.8.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl (502 kB)
+Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+Using cached cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (222 kB)
+Using cached click-8.5.1-py3-none-any.whl (126 kB)
+Downloading contourpy-1.3.3-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl (332 kB)
+Downloading cycler-0.12.1-py3-none-any.whl (8.3 kB)
+Using cached dm_tree-0.1.10-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl (184 kB)
+Using cached attrs-26.1.0-py3-none-any.whl (67 kB)
+Downloading donfig-0.8.1.post1-py3-none-any.whl (21 kB)
+Using cached farama_notifications-0.0.6-py3-none-any.whl (2.9 kB)
+Downloading fonttools-4.68.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (5.5 MB)
+Downloading google_crc32c-1.9.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (37 kB)
+Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+Downloading iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+Downloading joblib-1.6.0-py3-none-any.whl (306 kB)
+Downloading kiwisolver-1.5.1-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl (1.3 MB)
+Downloading lazy_loader-0.6-py3-none-any.whl (8.8 kB)
+Downloading narwhals-2.29.0-py3-none-any.whl (501 kB)
+Downloading numcodecs-0.16.6-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (8.7 MB)
+Using cached opentelemetry_api-1.45.2-py3-none-any.whl (60 kB)
+Using cached opentelemetry_exporter_otlp_proto_common-1.45.2-py3-none-any.whl (15 kB)
+Using cached opentelemetry_proto-1.45.2-py3-none-any.whl (72 kB)
+Using cached opentelemetry_sdk-1.45.2-py3-none-any.whl (141 kB)
+Using cached opentelemetry_semantic_conventions-0.66b2-py3-none-any.whl (206 kB)
+Using cached pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Using cached pyopengl-3.1.10-py3-none-any.whl (3.2 MB)
+Downloading pyparsing-3.3.3-py3-none-any.whl (126 kB)
+Using cached python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (814 kB)
+Downloading regex-2026.11.19-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (806 kB)
+Downloading scipy-1.17.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl (32.9 MB)
+Downloading threadpoolctl-3.8.0-py3-none-any.whl (32 kB)
+Downloading tifffile-2026.3.3-py3-none-any.whl (243 kB)
+Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Downloading wcwidth-0.9.5-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (826 kB)
+Downloading wrapt-2.5.2-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (250 kB)
+Using cached xxhash-4.1.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl (274 kB)
+Using cached dm_env-1.6-py3-none-any.whl (26 kB)
+Downloading etils-1.15.0-py3-none-any.whl (177 kB)
+Using cached glfw-2.11.0-py2.py3-none-manylinux_2_28_aarch64.whl (236 kB)
+Downloading importlib_metadata-10.2.0-py3-none-any.whl (34 kB)
+Downloading lazy_importer-0.1.0-py3-none-any.whl (12 kB)
+Downloading zipp-4.1.2-py3-none-any.whl (10 kB)
+Downloading labmaze-1.0.6-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl (4.9 MB)
+Downloading platformdirs-4.14.8-py3-none-any.whl (94 kB)
+Using cached pycparser-3.12-py3-none-any.whl (62 kB)
+Using cached sniffio-1.3.1-py3-none-any.whl (10 kB)
+Using cached tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+Building wheels for collected packages: pymunk, antlr4-python3-runtime
+  Building wheel for pymunk (pyproject.toml): started
+  Building wheel for pymunk (pyproject.toml): finished with status 'done'
+  Created wheel for pymunk: filename=pymunk-6.8.0-cp312-cp312-linux_aarch64.whl size=365158 sha256=688c097ccc87bbb6349110d24971d2e7acf4478cff8ecbc4fe2bb34edac2da60
+  Stored in directory: ~/.cache/pip/wheels/89/9b/5f/bb96bbc52ed7b3a5100cee9530bc788acc5053ef27d5f87e12
+  Building wheel for antlr4-python3-runtime (pyproject.toml): started
+  Building wheel for antlr4-python3-runtime (pyproject.toml): finished with status 'done'
+  Created wheel for antlr4-python3-runtime: filename=antlr4_python3_runtime-4.9.3-py3-none-any.whl size=144590 sha256=adc2026ad19c5e00ff683f028ea02d1caec8d5ef1f0623020ae541dc25976544
+  Stored in directory: ~/.cache/pip/wheels/1f/be/48/13754633f1d08d1fbfc60d5e80ae1e5d7329500477685286cd
+Successfully built pymunk antlr4-python3-runtime
+Installing collected packages: pyopengl, glfw, farama-notifications, antlr4-python3-runtime, zipp, xxhash, wrapt, wcwidth, urllib3, tzdata, typing-inspection, tqdm, threadpoolctl, sniffio, safetensors, regex, PyYAML, pyparsing, pygments, pygame, pydantic-core, pycparser, psutil, protobuf, pluggy, platformdirs, opentelemetry-api, numpy, narwhals, lxml, lazy-loader, lazy-importer, kiwisolver, iniconfig, imageio-ffmpeg, idna, hf-xet, h11, google-crc32c, fonttools, etils, einops, distro, cycler, cloudpickle, click, charset_normalizer, certifi, attrs, annotated-types, absl-py, tifffile, shapely, scipy, requests, python-dateutil, pytest, pydantic, prettytable, opentelemetry-semantic-conventions, opentelemetry-proto, opencv-python, omegaconf, numcodecs, labmaze, joblib, importlib_metadata, imageio, httpcore, gymnasium, donfig, dm-tree, contourpy, cffi, anyio, zarr, scikit-learn, scikit-image, pymunk, opentelemetry-sdk, opentelemetry-exporter-otlp-proto-common, matplotlib, hydra-core, huggingface_hub, httpx, dm-env, tokenizers, mujoco, diffusers, cwevals, wandb, transformers, dm_control, accelerate, timm, ogbench
+  Attempting uninstall: numpy
+    Found existing installation: numpy 2.5.4
+    Uninstalling numpy-2.5.4:
+      Successfully uninstalled numpy-2.5.4
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+python-can 4.6.1 requires wrapt~=1.10, but you have wrapt 2.5.2 which is incompatible.
+Successfully installed PyYAML-6.0.4 absl-py-2.5.1 accelerate-1.16.0 annotated-types-0.8.0 antlr4-python3-runtime-4.9.3 anyio-4.16.0 attrs-26.1.0 certifi-2026.11.20 cffi-2.1.1 charset_normalizer-3.5.3 click-8.5.1 cloudpickle-3.1.3 contourpy-1.3.3 cwevals-0.0.1b3 cycler-0.12.1 diffusers-0.39.0 distro-1.9.0 dm-env-1.6 dm-tree-0.1.10 dm_control-1.0.27 donfig-0.8.1.post1 einops-0.8.2 etils-1.15.0 farama-notifications-0.0.6 fonttools-4.68.0 glfw-2.11.0 google-crc32c-1.9.0 gymnasium-1.1.1 h11-0.16.0 hf-xet-1.8.0 httpcore-1.0.9 httpx-0.28.1 huggingface_hub-0.36.2 hydra-core-1.3.8 idna-3.20 imageio-2.38.2 imageio-ffmpeg-0.8.1 importlib_metadata-10.2.0 iniconfig-2.3.1 joblib-1.6.0 kiwisolver-1.5.1 labmaze-1.0.6 lazy-importer-0.1.0 lazy-loader-0.6 lxml-6.1.3 matplotlib-3.11.2 mujoco-3.2.7 narwhals-2.29.0 numcodecs-0.16.6 numpy-1.26.4 ogbench-1.2.1 omegaconf-2.3.0 opencv-python-4.11.0.86 opentelemetry-api-1.45.2 opentelemetry-exporter-otlp-proto-common-1.45.2 opentelemetry-proto-1.45.2 opentelemetry-sdk-1.45.2 opentelemetry-semantic-conventions-0.66b2 platformdirs-4.14.8 pluggy-1.7.0 prettytable-3.19.0 protobuf-7.36.2 psutil-7.2.2 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pygame-2.6.1 pygments-2.21.0 pymunk-6.8.0 pyopengl-3.1.10 pyparsing-3.3.3 pytest-9.2.0 python-dateutil-4.0.0 regex-2026.11.19 requests-2.34.2 safetensors-0.8.0 scikit-image-0.26.0 scikit-learn-1.9.1 scipy-1.17.1 shapely-2.2.0 sniffio-1.3.1 threadpoolctl-3.8.0 tifffile-2026.3.3 timm-1.0.27 tokenizers-0.22.2 tqdm-4.70.1 transformers-4.57.6 typing-inspection-0.4.5 tzdata-2026.6 urllib3-2.8.0 wandb-0.31.2 wcwidth-0.9.5 wrapt-2.5.2 xxhash-4.1.0 zarr-3.1.5 zipp-4.1.2
+Collecting gym==0.23.1
+  Downloading gym-0.23.1.tar.gz (626 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Requirement already satisfied: numpy>=1.18.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from gym==0.23.1) (1.26.4)
+Requirement already satisfied: cloudpickle>=1.2.0 in ./lazar_zadatak/.env/lib/python3.12/site-packages (from gym==0.23.1) (3.1.3)
+Collecting gym_notices>=0.0.4 (from gym==0.23.1)
+  Downloading gym_notices-0.1.0-py3-none-any.whl.metadata (1.2 kB)
+Downloading gym_notices-0.1.0-py3-none-any.whl (3.3 kB)
+Building wheels for collected packages: gym
+  Building wheel for gym (pyproject.toml): started
+  Building wheel for gym (pyproject.toml): finished with status 'done'
+  Created wheel for gym: filename=gym-0.23.1-py3-none-any.whl size=701467 sha256=a529f9cf6e66c2067f506e3cac8502b2dee2790593cf64e599fce875c6d31f31
+  Stored in directory: ~/.cache/pip/wheels/76/3d/86/444fdf01f8cf84453dd21d0aa0c4c4835a2cf7183b810e5a53
+Successfully built gym
+Installing collected packages: gym_notices, gym
+Successfully installed gym-0.23.1 gym_notices-0.1.0
+=== [4/4] import and env checks Tue Nov 24 12:38:33 AM CET 2026
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+~/lazar_zadatak/patch_policy/models/vq_behavior_transformer/vector_quantize_pytorch/vector_quantize_pytorch.py:436: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+~/lazar_zadatak/patch_policy/models/vq_behavior_transformer/vector_quantize_pytorch/vector_quantize_pytorch.py:619: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/gymnasium/spaces/box.py:235: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+~/lazar_zadatak/.env/lib/python3.12/site-packages/gymnasium/spaces/box.py:305: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+import OK   train_policy
+import OK   datasets.cube
+import OK   datasets.pusht
+import OK   envs.pusht
+import OK   envs.cube.cube_env
+import OK   models.vq_behavior_transformer.bet
+import OK   models.encoder.dino
+import OK   utils.inference
+Cube env OK, obs (1, 3, 224, 224) 0.003921568859368563 1.0
+Exception ignored in: <function Renderer.__del__ at 0xe73d2a5ba0c0>
+Traceback (most recent call last):
+  File "~/lazar_zadatak/.env/lib/python3.12/site-packages/mujoco/renderer.py", line 337, in __del__
+  File "~/lazar_zadatak/.env/lib/python3.12/site-packages/mujoco/renderer.py", line 323, in close
+  File "~/lazar_zadatak/.env/lib/python3.12/site-packages/mujoco/egl/__init__.py", line 131, in free
+  File "~/lazar_zadatak/.env/lib/python3.12/site-packages/OpenGL/error.py", line 230, in glCheckError
+OpenGL.raw.EGL._errors.EGLError: <exception str() failed>
+Exception ignored in: <function GLContext.__del__ at 0xe73d2a5b9800>
+Traceback (most recent call last):
+  File "~/lazar_zadatak/.env/lib/python3.12/site-packages/mujoco/egl/__init__.py", line 138, in __del__
+  File "~/lazar_zadatak/.env/lib/python3.12/site-packages/mujoco/egl/__init__.py", line 131, in free
+  File "~/lazar_zadatak/.env/lib/python3.12/site-packages/OpenGL/error.py", line 230, in glCheckError
+OpenGL.raw.EGL._errors.EGLError: <exception str() failed>
+=== done Tue Nov 24 12:38:38 AM CET 2026

@@ -1,0 +1,369 @@
+% REPORT.pdf: build with  xelatex main.tex  (twice), from report/.
+% Appendix files appendix_*.tex are generated from the notes; see the README.
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=1.75cm,top=1.6cm,bottom=1.8cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Cambria}
+\setmonofont{Consolas}[Scale=0.9]
+\usepackage{amsmath}
+\usepackage{booktabs,tabularx,longtable,array,calc,multirow}
+\usepackage{graphicx,float}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\usepackage{titlesec}
+\usepackage{fancyvrb}
+\titlespacing*{\section}{0pt}{7pt plus 2pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt plus 2pt}{2pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2.5em}
+\setlength{\parskip}{3pt}
+\setlist{nosep,leftmargin=1.2em}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{4pt}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+\title{\vspace{-1.4cm}\textbf{LeVJEPA-1.5-Large in Patch Policy (VQ-BeT) on Cube:\\ does temporal context from the encoder help?}}
+\author{Lazar Vilotić \quad\small fork \href{https://github.com/LazarVilotic/patch_policy/tree/levjepa-integration}{\code{LazarVilotic/patch\_policy}}, branch \code{levjepa-integration}}
+\date{\small December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.9cm}
+
+\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small
+\textbf{Summary.} I integrated LeVJEPA-1.5-Large into Patch Policy in two modes: an image mode (A, one-frame clips) and a temporal mode (B, a causal 8-frame clip at stride~3 for every control step, bit-identical in training and rollout). I then trained VQ-BeT on OGBench \code{cube-double-v1} for 40 epochs, 3 seeds each.
+Scored by a pre-registered unbiased evaluation (\code{model\_final.pt} on 100 fixed initial states), the result is \textbf{DINOv2 ViT-S 1.23 $\pm$ 0.11 $>$ LeVJEPA Mode~A 1.11 $\pm$ 0.06 $>$ Mode~B 0.95 $\pm$ 0.15} cubes placed (of 2).
+\textbf{Verdict: in this setup, temporal context from the encoder does not help.} Mode B $-$ Mode A $= -0.16$ is within seed noise ($p=0.17$), and the setup could have detected a gain of $\approx$0.3.
+Mode B shows a failure that no image encoder shows, empty-handed shuttling (9/24 vs 0/24 failures), which is consistent with copycat behaviour.
+In the bonus, fusing 4 DINOv2 layers gives the best result of the study (1.47, $+0.27$ over the last layer). FuseReg's random layer subsets do not raise it further, but they make the policy insensitive to which layers it receives.
+Every number has an exact command in the README; appendices A--E hold the full answers, test output and figures.}}
+
+%=====================================================================
+\section{Setup and compute (Part 0)}
+One NVIDIA GB10 (121\,GiB unified memory, shared with other users). The unchanged \code{train\_cube\_1gpu} config (200 epochs, fp32) costs $\approx$101\,GPU-h per DINOv2 run, so three encoders $\times$ 3 seeds would need $\approx$900\,GPU-h. I applied the same forced changes to every run (\code{configs/train\_cube\_1gpu\_forced.yaml}):
+\begin{itemize}
+\item \code{epochs: 40};
+\item fused attention (SDPA) in \code{gpt.py}, output difference $\sim$1e-6 relative;
+\item bf16 autocast for the trunk, which together with SDPA makes a step 2.14$\times$ faster;
+\item \code{prefetch: false};
+\item one extra unbiased evaluation per run.
+\end{itemize}
+Optimiser, learning rate, batch, policy size, \code{window\_size}~2 and \code{act\_scale} are unchanged.
+\begin{center}\small
+\begin{tabular}{@{}lrrlrr@{}}
+\toprule
+Item & planned GPU-h & used & Item & planned & used\\
+\midrule
+R1 DINOv2 $\times$3 & 31.1 & 31.0 & R5 \code{vjepa2\_patch} & 14.9 & cut \\
+R2 Mode A $\times$3 & 29.8 & 27.3 & Part 0 / Part 2 GPU work & 2.8 / 5.0 & 2.8 / $\approx$3 \\
+R3 Mode B $\times$3 & 39.4 & 40.3 & unbiased evals + failure videos & (in runs) & 5.9 \\
+R4 Mode B, window 1 & 9.9 & 10.2 & discarded fp32 runs; \code{act\_scale} ablation & reserve 17 & 14.0; 10.7 \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Core: planned 133 + 17 reserve = 150; used $\approx$145}} & \multicolumn{3}{l@{}}{\textbf{Bonus: budget 60; used $\approx$44} (4 runs + 28 evaluations)}\\
+\bottomrule
+\end{tabular}\end{center}
+I cut R5 first, as the protocol orders. The Part 2 GPU work was not metered; its figure is estimated from log durations.
+
+%=====================================================================
+\section{Reading the code (Part 1, Q1--Q8; full answers in Appendix A)}
+Line references are to upstream \code{gaoyuezhou/patch\_policy@55ccb4f}.
+\begin{description}[leftmargin=0pt,itemsep=1pt]
+\item[Q1.] V-JEPA~2 receives \emph{one frame duplicated along time}:
+  \begin{itemize}
+  \item the HF processor resizes the frame to 292 and centre-crops it to 256, which loses $\sim$12\% of each side; then \code{.repeat(1,2,...)} (\code{vjepa2.py:43-55});
+  \item the result is one tubelet, so 16$\times$16\,=\,256 tokens of width 1024 per observation (the paper says 14$\times$14 at 224\,px);
+  \item the encoder therefore supplies no temporal information; the only history is the trunk window ($W=2$ here, 5 in the paper).
+  \end{itemize}
+\item[Q2.] LeVJEPA versus the five baselines:
+  \begin{itemize}
+  \item LeVJEPA supervises only \code{[cls]} (JEPA + SIGReg), was trained on $\sim$5,300\,h of video, uses tubelet~1, block-causal attention, 3-D RoPE and a 14$\times$14\,$\times$\,1024 grid;
+  \item my predictions were Mode~A $<$ DINOv2 (only \code{[cls]} is supervised, coarser grid, one-frame clips are out of distribution) and Mode~B $>$ Mode~A;
+  \item the first prediction held; the second did not.
+  \end{itemize}
+\item[Q3.] Eleven places assume that each frame is encoded on its own. The main ones:
+  \begin{itemize}
+  \item encoder \code{forward} flattens all leading dimensions (\code{dino.py:39-58});
+  \item precompute encodes whole episodes (\code{utils/inference.py:57-61});
+  \item rollout encodes only the newest frame (\code{train\_policy.py:353-355}) into a token \code{deque} (369--380);
+  \item token-space padding by repeating frame~0 (\code{datasets/core.py:175-178}, \code{bet.py:225-226});
+  \item a fixed $P$ tokens per step (\code{gpt.py:87,181}).
+  \end{itemize}
+\item[Q4.] For $W=2$:
+  \begin{itemize}
+  \item training and rollout both give $[e_0,e_0]$, $[e_0,e_1]$, $[e_1,e_2]$, so they match only because $e_t$ depends on frame $t$ alone;
+  \item with a causal video encoder $e_t=f(o_{\le t})$, so rollout needs a frame buffer with the same clip rule as precompute (T4).
+  \end{itemize}
+\item[Q5.] The two stages of VQ-BeT:
+  \begin{itemize}
+  \item stage~1 is a residual VQ-VAE on actions only (2$\times$16 codes, \code{act\_scale} 500), fit at the end of epoch~0; LeVJEPA does not change it;
+  \item stage~2 changes only through the encoder config: \code{wte} 384$\rightarrow$1024 inputs, $P$ 256$\rightarrow$196, \code{wpe} 1792$\rightarrow$1372 rows;
+  \item input scale and learning rate should be re-checked (D1 forced standardisation).
+  \end{itemize}
+\item[Q6.] Five integrations compared: per-frame; causal sliding window; KV-cache streaming; adding \code{[cls]}; stacking frames.
+  \begin{itemize}
+  \item Chosen: \textbf{causal window, re-encoded every step, $K=8$, stride $s=3$}. It spans 1.05\,s at 6.7\,fps, close to the 7.5\,fps of pretraining, given the 20\,Hz control rate (\code{manipspace\_env.py:32}).
+  \item It is exact by construction, at $\sim$11$\times$ the encoder FLOPs of Mode~A.
+  \item fp32 features would peak at $\approx$125\,GB, more than the machine has, so features are stored in fp16.
+  \end{itemize}
+\item[Q7.] Temporal receptive field:
+  \begin{itemize}
+  \item one prediction sees $W$ frames in Mode~A and $W{+}K{-}1$ sampled frames in Mode~B, plus $A_w{-}1=4$ steps through action-chunk averaging;
+  \item the trunk mask stays necessary, because every window position is supervised (\code{bet.py:258-264});
+  \item $W=1$ makes the encoder the only source of history, which motivated R4.
+  \end{itemize}
+\item[Q8.] How the logged number is produced:
+  \begin{itemize}
+  \item the model is evaluated every 5 epochs and once at the end, 100 episodes each, and the \emph{maximum} is reported, see \code{train\_policy.py:655};
+  \item env seeding has no effect: \code{CubeWrapper.seed} never reaches the inner \code{reset} (\code{cube\_env.py:905,980-984});
+  \item the logged number is therefore biased upward, selected on its own test episodes, and unpaired across runs;
+  \item I report \code{model\_final.pt} on reset seeds 100000--100099, with the seed passed to the inner env.
+  \end{itemize}
+\end{description}
+
+%=====================================================================
+\section{Integration (Part 2; details, test output and figures in Appendix B)}
+\textbf{Wrapper:} \code{models/encoder/levjepa.py}, with configs \code{levjepa\_modeA/B.yaml} (1024-dim, 196 tokens). LeVJEPA is not vendored (CC BY-NC); the code imports it from a checkout.
+\begin{itemize}
+\item \code{attn\_mode="block\_causal"} is forced and asserted.
+\item Inputs must lie in $[0,1]$ and are ImageNet-normalised once.
+\item The clip \code{[cls]} is dropped, because it attends to the whole clip.
+\end{itemize}
+
+\textbf{Mode~A} encodes each frame as a one-frame clip and needs no change outside the wrapper.
+
+\textbf{Mode~B} gives frame $t$ the last-frame tokens of the causal clip $o_{t-21},o_{t-18},\dots,o_t$, truncated at the episode start. The same rule serves two paths:
+\begin{itemize}
+\item precompute: \code{encode\_episode};
+\item rollout: \code{encode\_step}, with a 22-frame buffer per env that \code{reset\_history()} clears right after \code{env.reset}.
+\end{itemize}
+
+\textbf{Precision and scale:}
+\begin{itemize}
+\item \emph{Encoder in bf16.} A Mode~B step took 2.77\,s in fp32 and takes 0.49\,s in bf16. bf16 results depend on batch shape, so every ViT call gets exactly 10 clips (padded); this makes the training and rollout tokens \emph{bit-identical}.
+\item \emph{Features stored in fp16.}
+\item \emph{Per-dimension standardisation.} D1 showed that 98\% of each LeVJEPA token is a shared vector and that its per-dimension SD is $\sim$0.17, against $\sim$1.7 for DINOv2. I therefore standardise each dimension with statistics fixed from 1,000 training frames (DINOv2 tokens are left as they come).
+\end{itemize}
+
+\textbf{Encoder cost} (10 envs, idle GPU): Mode~A 79\,ms and Mode~B 488\,ms per control step; precompute 8.2 and 54\,ms per frame.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+Test (45/45 pass, \code{logs/tests\_bonus.log}) & Result on the released checkpoint (verbatim output in Appendix B.7)\\
+\midrule
+T1 shapes \& conventions & 16-frame clip $\rightarrow$ \code{[cls]} (1,1024) + patches (1,16,196,1024); normalisation applied exactly once; inputs $-0.01$, $1.01$ and $255$ rejected; matches LeVJEPA's reference loader\\
+T2 causality & frame $j$ replaced: frames $<j$ change by exactly 0.0, frames $\ge j$ by 0.3--3.3 (max abs)\\
+T3 prefix consistency & frames $0..k$ in a 16-frame clip vs the clip truncated at $k$: max diff 1e-5--4e-5 for tokens up to 26 (round-off), so an append-only KV cache would be exact\\
+T3$'$ eviction & real Mode~B clip, oldest frame dropped: frames $k=1..7$ change by 137, 43, 29, 23, 19, 17, 17\% of their variation, so a sliding cache would \emph{not} be exact (the tiny random ViT gives 0.1--0.3\%)\\
+T4 train/rollout parity & two Cube episodes, $t=0..44$: training tokens (\code{TrajectoryEmbeddingDataset}) $-$ rollout tokens (\code{encode\_step}) $=$ \textbf{0.0}, also after a reset with the episodes swapped; without the reset, frame 0 differs by 7.8\\
+T5 Mode~A regression & \code{precompute\_embeddings=true} vs \code{false}: 33 windows incl.\ the padded ones, max diff 0.0\\
+\bottomrule
+\end{tabularx}\end{center}
+\vspace{-2pt}
+\textbf{Diagnostics} (1,000 frames, raw tokens; Figures B.1 and B.2):
+\begin{itemize}
+\item D1 effective rank: DINOv2 33, Mode~A 22, Mode~B 50.
+\item D2: the top PCs encode patch position; the arm separates most clearly for Mode~B; the cubes separate for no encoder.
+\item D3: held-out ridge probe, shown below.
+\end{itemize}
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+D3 probe & effector (RMSE) & cube 0 / cube 1 (RMSE) & joint vel.\ $R^2$ & gripper $R^2$ & joint pos.\ $R^2$\\
+\midrule
+DINOv2 & \textbf{2.4\,cm} & 9.5 / \textbf{8.4}\,cm & 0.03 & 0.38 & 0.60\\
+LeVJEPA Mode A & 3.0\,cm & 9.8 / 9.7\,cm & 0.01 & 0.29 & 0.56\\
+LeVJEPA Mode B & 3.4\,cm & \textbf{9.4} / 9.7\,cm & \textbf{0.41} & \textbf{0.75} & \textbf{0.65}\\
+\bottomrule
+\end{tabular}\end{center}
+Only Mode~B recovers velocity and gripper state, which no single frame contains.
+
+%=====================================================================
+\section{Results (Part 3) and verdict (Q9)}
+All runs share \code{train\_cube\_1gpu\_forced} and 40 epochs. ``Unbiased'' means \code{model\_final.pt} on the same 100 initial states for every run (one SE per seed $\approx$\,0.09); ``logged'' is the script's maximum over its evaluations (Q8). Per-run numbers and learning curves are in Appendix E; all rows are in \code{results.csv}.
+\begin{center}\small\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llcccccr@{}}
+\toprule
+Run & Encoder & seeds & unbiased per seed & \textbf{unbiased mean $\pm$ SD} & both cubes & logged max & GPU-h/run\\
+\midrule
+R1 & DINOv2 ViT-S/14 patch & 3 & 1.10 / 1.29 / 1.30 & \textbf{1.23 $\pm$ 0.11} & 0.54 & 1.52 $\pm$ 0.04 & 10.3\\
+R2 & LeVJEPA-1.5-L Mode A (1 frame) & 3 & 1.05 / 1.16 / 1.12 & \textbf{1.11 $\pm$ 0.06} & 0.49 & 1.22 $\pm$ 0.13 & 9.1\\
+R3 & LeVJEPA-1.5-L Mode B (8 frames, $s$=3) & 3 & 0.86 / 1.13 / 0.87 & \textbf{0.95 $\pm$ 0.15} & 0.36 & 0.99 $\pm$ 0.12 & 13.4\\
+R4 & Mode B, trunk window 1 & 1 & 1.00 & \textbf{1.00} & 0.43 & 1.09 & 10.2\\
+\midrule
+-- & DINOv2, \code{act\_scale} 1 (ablation) & 1 & 1.01 & 1.01 & 0.37 & 1.19 & 10.6\\
+\bottomrule
+\end{tabular}\end{center}
+\textbf{Verdict: no.} The direct test is R3 vs R2: same weights, and only the encoder's context differs.
+\begin{itemize}
+\item Mode~B $-$ Mode~A $=-0.16$: $t=-1.67$, $p=0.17$ over 3$\times$3 seeds. Pooling the 300 episodes gives $p=0.03$, but that treats episodes from one seed as independent.
+\item R4, without trunk history, scores 1.00, the same as R3. The encoder's context at most \emph{replaces} the trunk window; it does not add to it.
+\item DINOv2 $-$ Mode~B $=-0.28$ ($p=0.065$ over seeds); R2 $-$ R1 $=-0.12$ ($p=0.17$).
+\end{itemize}
+
+\textbf{Noise.} Seed SD (pooled 0.11) is mostly evaluation noise: 100 rollouts alone give SE 0.09.
+\begin{itemize}
+\item The evaluation is not bit-reproducible: re-running 7 checkpoints moved them by $-0.04$ to $+0.10$ (SD 0.05).
+\item With 3 seeds, a difference is significant only above $\approx$\textbf{0.26} and is detected with 80\% power only above $\approx$0.35 (2 seeds: 0.49 / 0.65). The setup can therefore rule out a large gain from temporal context, but not small effects.
+\item The logged maximum overstates by $+0.29$ (R1), $+0.11$ (R2) and $+0.04$ (R3). Comparing logged numbers would nearly double the DINOv2 $-$ Mode~B gap (0.53 instead of 0.28).
+\end{itemize}
+
+\textbf{Scope.} The verdict covers 40 epochs and default hyperparameters. It is not a statement about LeVJEPA in general.
+
+%=====================================================================
+\section{Analysis (Q10--Q14; full answers in Appendix C)}
+\textbf{Q10 -- confounds of R1 vs R2.} The two runs differ in:
+\begin{itemize}
+\item objective (patch-level iBOT vs \code{[cls]}-only);
+\item data (images vs video);
+\item scale (21M vs 303M parameters, width 384 vs 1024);
+\item token grid (256 vs 196 tokens);
+\item input distribution (one-frame clips; 95\% token drop in pretraining);
+\item feature pipeline (standardisation, bf16);
+\item hyperparameters, not re-tuned;
+\item which layer is read.
+\end{itemize}
+R2 vs R3 shares all of these, which is why Q9 rests on it. \emph{The largest confound is scale.} In the paper, WebSSL (DINOv2 recipe, ViT-L) beats DINOv2 ViT-S by 0.33 on Cube, so R1 vs R2 probably \emph{understates} LeVJEPA's deficit at equal size. Removing it needs R1 with \code{dinov2\_vitl14} (304M, width 1024), 3 seeds, $\approx$10\,GPU-h each.
+
+\textbf{Q11 -- did D1--D3 predict the ranking? No.}
+\begin{itemize}
+\item Every ``more information'' measure ranked Mode~B first: effective rank, arm segmentation, velocity $R^2$ 0.41 and gripper $R^2$ 0.75.
+\item Only D3 localisation ordered the encoders as the policy did (2.4 / 3.0 / 3.4\,cm effector), with margins of centimetres. For the cubes, all encoders sit near the 28$\times$28-pixel floor.
+\end{itemize}
+Why the proxies failed:
+\begin{itemize}
+\item[(i)] velocity is redundant for a trunk that already sees a window, as R4 $\approx$ R3 shows;
+\item[(ii)] decodable history invites a copycat shortcut: expert actions are autocorrelated ($R^2$ 0.76--0.92), and Mode~B has \emph{lower} test loss (1.27 vs 1.41) but worse rollouts;
+\item[(iii)] the task is decided by cm-level cube pose, which no probe resolved;
+\item[(iv)] the probes are open-loop.
+\end{itemize}
+Lesson: probe the bottleneck quantity with a probe shaped like the trunk, do not reward information the policy can compute from its own history, and validate the proxy's rank correlation with closed-loop success before trusting it.
+
+\textbf{Q12 -- cost on our hardware} (GB10, idle; latency is one control step, encoder + policy, median of 50):
+\begin{center}\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & total params & trainable & latency, batch 1 & batch 10 & precompute & features\\
+\midrule
+Paper, VQ-BeT DINOv2 (H200) & 51.55M & 29.49M & 10.99\,ms & -- & -- & --\\
+Paper, VQ-BeT WebSSL (H200) & 334.00M & 30.34M & 21.43\,ms & -- & -- & --\\
+R1 DINOv2 & 52.17M & 30.12M & 7.9\,ms (4.0 + 3.9) & 58.8\,ms & 7\,min & 35.6\,GB fp32\\
+R2 Mode A & 333.33M & 30.23M & 30.6\,ms (27.1 + 3.6) & 107.7\,ms & 28\,min & 36.3\,GB fp16\\
+R3 Mode B & 333.33M & 30.23M & \textbf{79.6\,ms} (76.1 + 3.5) & 521.7\,ms & 85\,min & 36.3\,GB fp16\\
+\bottomrule
+\end{tabular}\end{center}
+The trainable part of Mode~B is as light as the others; the deployed system is not.
+\begin{itemize}
+\item One control step takes 80\,ms, i.e. 12.6\,Hz, below the env's 20\,Hz. The encoder is 96\% of that, because every step re-encodes 8 frames.
+\end{itemize}
+Changes that would reach 20\,Hz:
+\begin{enumerate}
+\item two alternating append-only KV caches, exact by T3, at about Mode~A's cost per step (requires retraining on that scheme);
+\item encoding only every 3rd step and executing the 5-step action chunk in between;
+\item batch 1 without parity padding, and \code{torch.compile}, TensorRT or FP8;
+\item a smaller video encoder.
+\end{enumerate}
+
+\textbf{Q13 -- failure modes.} I watched the first 12 failures of seed~1 per configuration, on the same initial states for all; contact sheets are in Appendix~E.
+\begin{center}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & A stall at a cube & B empty-handed shuttling & C 2nd cube fumbled at target & D 2nd cube ignored & E too slow\\
+\midrule
+R1 DINOv2 & \textbf{8} & 0 & 1 & 3 & 0\\
+R2 Mode A & \textbf{9} & 0 & 2 & 1 & 0\\
+R3 Mode B & 3 & \textbf{5} & 3 & 0 & 1\\
+R4 Mode B, $W$=1 & 4 & \textbf{4} & 3 & 0 & 1\\
+\bottomrule
+\end{tabular}\end{center}
+The failures differ by \emph{mode}, not by encoder:
+\begin{itemize}
+\item The image encoders fail the same way. They stall a few cm from a cube, and episodes 3, 4, 10, 12 and 13 stall for both. This fits D3's $\sim$9\,cm cube localisation.
+\item Only Mode~B shuttles with an empty gripper (9/24 vs 0/24 failures; Fisher $p\approx0.002$), often right after placing the first cube. This is the copycat pattern.
+\item R4 shuttles too, so the behaviour comes from the encoder's context, not from the trunk window.
+\end{itemize}
+Caveat: one viewer and one seed; only the shuttling split is large enough to read as real.
+
+\textbf{Q14 -- one experiment with two more weeks.} It should separate two explanations: (i) history is not needed, or (ii) history is needed but misused as a shortcut.
+\begin{itemize}
+\item \emph{Design.} Train Mode~B with \emph{clip-history dropout}: with probability 0.5 per window the trunk receives the precomputed Mode~A tokens; rollout always uses Mode~B. This is the bonus's layer-subset idea applied to time.
+\item \emph{Arms.} Mode~A, Mode~B and Mode~B + dropout, 4 seeds each.
+\item \emph{Evaluation.} 500 fixed initial states per checkpoint, which detects $\approx$0.14 (80\% power: 0.19). Also score the Q13 categories and roll out with Mode~A tokens (as in B4). Cost $\approx$100\,GPU-h.
+\item \emph{What would change the verdict.} Only Mode~B + dropout $>$ Mode~A by $\ge$0.15 with shuttling gone, on the pre-registered metric. Equality would strengthen ``Cube does not need it''.
+\end{itemize}
+
+%=====================================================================
+\section{Bonus: layer fusion with random subsets (FuseReg; full write-up in Appendix D)}
+I implemented the regulariser from arXiv 2609.31620v1, Sec.~3.2, myself: $h_k=\mathrm{LN}(E_k(x))$, keep each layer with probability $1-p$, redraw empty subsets, and fuse by the mean.
+\begin{itemize}
+\item The official repository (main \code{b8fb39c}, \code{src/stage1/combine.py}) was read only for comparison, not used. It repairs empty draws uniformly and adds a final-layer surrogate loss.
+\item Lemma~1: the fused input is unbiased, with covariance $c_K(p)V(x)$ along the directions where layers disagree ($c_4(0.5)=0.43$). Proposition~1: for a linear consumer, training on subsets adds the penalty $c_K\,\mathrm{tr}(D\Gamma D^\top)$.
+\item In VQ-BeT it acts on the trunk and both heads. It does not touch the VQ-VAE, which sees only actions.
+\item Setup: DINOv2 blocks 6, 8, 10, 12; one mask per training window; fusion before the trunk. B4 changes are means over the 2 seeds (one SE $\approx$0.09).
+\end{itemize}
+\begin{center}\small\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc|cccccc@{}}
+\toprule
+ & \multicolumn{3}{c|}{B3: unbiased, all layers at rollout} & \multicolumn{6}{c}{B4: change, rollout with only these layers}\\
+Variant & s1 & s2 & mean & 6 & 8 & 10 & 12 & 10+12 & 6+8\\
+\midrule
+(a) last layer only (= R1) & 1.10 & 1.29 & 1.20 & & & & & & \\
+(b) mean of 4, $p=0$ & 1.45 & 1.49 & \textbf{1.47} & $-$1.39 & $-$1.23 & $-$1.41 & $-$1.43 & $-$1.43 & $-$1.06\\
+(c) random subsets, $p=0.5$ & 1.58 & 1.35 & \textbf{1.47} & $-$0.07 & $-$0.05 & $-$0.07 & $\mathbf{-0.27}$ & $-$0.07 & +0.01\\
+\bottomrule
+\end{tabular}\end{center}
+\begin{itemize}
+\item The gain comes from \emph{multiple layers}: (b) $-$ (a) $=+0.27$, with both seeds improving ($p=0.11$ over 2 seeds; $p=0.002$ over pooled episodes).
+\item The regulariser adds nothing at deployment: (c) $-$ (b) $=-0.005$.
+\item Its real effect is robustness. (b) collapses to 0.04--0.45 with any partial fusion, while (c) loses $\le$0.07, except with layer~12 alone ($-0.27$). This is the paper's insensitivity claim, and it transfers to behaviour cloning.
+\end{itemize}
+\textbf{B5 -- cost.}
+\begin{itemize}
+\item Storage grows $K\times$: 35.6\,GB $\rightarrow$ 71.2\,GB, and that is already in fp16 (fp32 would need 142\,GB).
+\item Encoder time does not grow (19.7 $\rightarrow$ 19.9\,ms), because all layers come from one pass; the trunk is unchanged.
+\item I handled the storage with fp16 features, in-place episode padding (one-layer host peak 60 $\rightarrow$ 36\,GB) and $K=4$.
+\end{itemize}
+
+%=====================================================================
+\section{What did not work}
+\begin{itemize}
+\item \textbf{The VQ head collapsed to one code} with the default \code{act\_scale} 500 (perplexity 1.00 in both groups), so the offset head does all the work. With \code{act\_scale}~1 the codebook is healthy (16/16 codes, 255/256 combinations, reconstruction MAE 0.37 vs 1.01), but rollouts do not improve (1.01 vs 1.10, one seed). I kept the default for every run.
+\item \textbf{fp32 LeVJEPA was too slow.} A Mode~B run would have taken $\approx$36\,h. Moving to bf16 cost two runs: R2~s1 in fp32 (completed, 1.13; kept as a precision check, as bf16 gave 1.05) and R3~s1 in fp32 (stopped after 4.4\,h), 14\,GPU-h in total.
+\item \textbf{The first bf16 version broke parity.} bf16 kernels depend on batch shape, so precompute and rollout tokens differed. T4 caught this; the fix is a fixed batch of 10 clips.
+\item \textbf{fp32 feature storage does not fit.} LeVJEPA would peak at 125\,GB and the 4-layer bonus at 142\,GB. I added fp16 storage, plus in-place padding to avoid the double copy.
+\item \textbf{The evaluation is not reproducible, and the logged maximum is biased} (Q8, Q9). I report the first unbiased number per checkpoint, as pre-registered, and list the re-evaluations in Appendix E.
+\item \textbf{Measurement and operations mistakes:}
+  \begin{itemize}
+  \item B5 was first timed while an evaluation shared the GPU (56.8\,ms); I re-timed it on an idle GPU and kept the old log.
+  \item \code{env.sh} reached the DGX with CRLF line endings and failed to source in new shells; I converted it to LF.
+  \item 40 epochs is not a plateau for every run (Appendix E), so absolute numbers are below the paper's.
+  \end{itemize}
+\end{itemize}
+
+%=====================================================================
+\clearpage
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\counterwithin{figure}{section}
+\renewcommand{\_}{\textunderscore\allowbreak}% let long identifiers break in the appendix
+\section{Part 1: full answers (Q1--Q8)}
+\input{appendix_part1.tex}
+\clearpage
+\section{Part 2: integration details, test output, diagnostic figures}
+\input{appendix_part2.tex}
+\clearpage
+\section{Part 4: full answers (Q9--Q14)}
+\input{appendix_part4.tex}
+\clearpage
+\section{Bonus: full write-up (B1--B5)}
+\input{appendix_bonus.tex}
+\clearpage
+\section{Per-run results, learning curves, re-evaluations, failure contact sheets}
+\input{appendix_runs.tex}
+\end{document}

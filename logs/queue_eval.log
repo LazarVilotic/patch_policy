@@ -1,0 +1,31 @@
+queue_eval: waiting for R1_dinov2_s1 (Sun Nov 29 08:01:56 PM CET 2026)
+queue_eval: evaluating R1_dinov2_s1 (Sun Nov 29 08:01:56 PM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R1_dinov2_s1: entered 1.100 +- 0.092 (SE) over 100 episodes; both cubes 0.47; encoder 54.1 ms and policy 88.2 ms per control step (10 envs); 9.1 min; videos: ['failure', 'success']
+queue_eval: waiting for R1_dinov2_s2 (Sun Nov 29 08:11:16 PM CET 2026)
+queue_eval: evaluating R1_dinov2_s2 (Sun Nov 29 08:11:16 PM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R1_dinov2_s2: entered 1.290 +- 0.088 (SE) over 100 episodes; both cubes 0.57; encoder 54.2 ms and policy 84.1 ms per control step (10 envs); 9.0 min; videos: ['failure', 'success']
+queue_eval: waiting for R1_dinov2_s3 (Sun Nov 29 08:20:28 PM CET 2026)
+queue_eval: evaluating R1_dinov2_s3 (Sun Nov 29 10:26:28 PM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R1_dinov2_s3: entered 1.300 +- 0.089 (SE) over 100 episodes; both cubes 0.59; encoder 51.4 ms and policy 80.8 ms per control step (10 envs); 8.1 min; videos: ['failure', 'success']
+queue_eval: waiting for R2_levjepa_modeA_s1 (Sun Nov 29 10:34:37 PM CET 2026)
+queue_eval: evaluating R2_levjepa_modeA_s1 (Mon Nov 30 07:46:38 AM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R2_levjepa_modeA_s1: entered 1.130 +- 0.088 (SE) over 100 episodes; both cubes 0.46; encoder 329.5 ms and policy 67.3 ms per control step (10 envs); 21.4 min; videos: ['failure', 'success']
+queue_eval: waiting for R3_levjepa_modeB_s1 (Mon Nov 30 08:08:08 AM CET 2026)
+queue_eval: evaluating R3_levjepa_modeB_s1 (Tue Dec  1 09:42:11 AM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R3_levjepa_modeB_s1: entered 0.860 +- 0.088 (SE) over 100 episodes; both cubes 0.32; encoder 915.8 ms and policy 57.0 ms per control step (10 envs); 50.4 min; videos: ['failure', 'success']
+queue_eval: waiting for R2_levjepa_modeA_s2 (Tue Dec  1 10:32:39 AM CET 2026)
+queue_eval: evaluating R2_levjepa_modeA_s2 (Tue Dec  1 06:46:40 PM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R2_levjepa_modeA_s2: entered 1.160 +- 0.094 (SE) over 100 episodes; both cubes 0.53; encoder 181.5 ms and policy 65.2 ms per control step (10 envs); 13.9 min; videos: ['failure', 'success']
+queue_eval: waiting for R3_levjepa_modeB_s2 (Tue Dec  1 07:00:41 PM CET 2026)
+queue_eval: evaluating R3_levjepa_modeB_s2 (Wed Dec  2 07:22:42 AM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R3_levjepa_modeB_s2: entered 1.130 +- 0.085 (SE) over 100 episodes; both cubes 0.43; encoder 1031.1 ms and policy 64.2 ms per control step (10 envs); 56.6 min; videos: ['failure', 'success']
+queue_eval: waiting for R4_levjepa_modeB_w1_s1 (Wed Dec  2 08:19:25 AM CET 2026)
+queue_eval: evaluating R4_levjepa_modeB_w1_s1 (Wed Dec  2 04:47:26 PM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R4_levjepa_modeB_w1_s1: entered 1.000 +- 0.093 (SE) over 100 episodes; both cubes 0.43; encoder 905.5 ms and policy 24.5 ms per control step (10 envs); 48.1 min; videos: ['failure', 'success']
+queue_eval: waiting for R2_levjepa_modeA_s3 (Wed Dec  2 05:35:40 PM CET 2026)
+queue_eval: evaluating R2_levjepa_modeA_s3 (Thu Dec  3 01:47:41 AM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R2_levjepa_modeA_s3: entered 1.120 +- 0.091 (SE) over 100 episodes; both cubes 0.48; encoder 180.7 ms and policy 64.9 ms per control step (10 envs); 13.9 min; videos: ['failure', 'success']
+queue_eval: waiting for R3_levjepa_modeB_s3 (Thu Dec  3 02:01:45 AM CET 2026)
+queue_eval: evaluating R3_levjepa_modeB_s3 (Thu Dec  3 02:25:46 PM CET 2026)
+~/lazar_zadatak/patch_policy/outputs/R3_levjepa_modeB_s3: entered 0.870 +- 0.087 (SE) over 100 episodes; both cubes 0.32; encoder 881.7 ms and policy 54.8 ms per control step (10 envs); 48.5 min; videos: ['failure', 'success']
+queue_eval: all done (Thu Dec  3 03:14:22 PM CET 2026)

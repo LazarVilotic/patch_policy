@@ -1,0 +1,283 @@
+All code is on the fork \texttt{LazarVilotic/patch\_policy}, branch \texttt{levjepa-integration}, at \texttt{5aec48f}; file:line references below are to that commit. LeVJEPA is used at \texttt{a748e0f} and is not vendored (CC BY-NC 4.0): the wrapper imports \texttt{legacy/encoder.py} from a checkout (\texttt{LEVJEPA\_REPO}) and loads \texttt{model.safetensors} (\texttt{LEVJEPA\_CKPT}), both set in \texttt{scripts/env.sh}.
+
+\subsection{Wrapper}\label{wrapper}
+
+\texttt{models/encoder/levjepa.py}, class \texttt{LeVJEPAEncoder}; configs \texttt{configs/encoder/levjepa\_modeA.yaml} and \texttt{levjepa\_modeB.yaml} (\texttt{output\_dim:\ 1024}, \texttt{n\_patches:\ 196}, which set \texttt{model.obs\_dim} / \texttt{model.n\_patches} through \texttt{train\_cube.yaml:78,\ 85}).
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Loading} (\texttt{levjepa.py:111-119}): the checkpoint goes through LeVJEPA's own \texttt{load\_legacy\_encoder} (ViT-L/16, tubelet 1, 3-D RoPE). \texttt{attn\_mode="block\_causal"} is set explicitly and asserted: it is not stored in the weights, and full attention loads silently with worse features (LeVJEPA README). The constructor also checks that the config's \texttt{output\_dim} / \texttt{n\_patches} match the model, so a wrong config fails at start-up instead of as a shape error in the trunk.
+\item
+  \textbf{Conventions} (\texttt{levjepa.py:156-172}): inputs must be in {[}0, 1{]} (otherwise \texttt{ValueError}); ImageNet normalisation is applied once, in \texttt{normalize}; the clip goes in as \texttt{(B,\ T,\ C,\ H,\ W)}. Each frame gives 196 patch tokens of width 1024. The clip \texttt{{[}cls{]}} token is not used: it attends to the whole clip, so it is not a per-frame token when T \textgreater{} 1 (T2).
+\item
+  \textbf{Frozen}: the wrapper stays in eval mode even if a caller calls \texttt{.train()} (\texttt{levjepa.py:148-152}).
+\end{itemize}
+
+\subsubsection{Mode A (image mode)}\label{mode-a-image-mode}
+
+Every frame is encoded as a clip of one frame (\texttt{forward}, \texttt{levjepa.py:203-211}). Under block-causal attention the first frame of any clip attends only to itself, so a one-frame clip is exactly what the model saw as frame 0 of every pretraining clip (checked: frame 0 of a 2-frame clip equals the frame encoded alone, \texttt{tests/test\_levjepa\_encoder.py}). Mode A runs through the existing training and rollout code: T5 passed at commit \texttt{be72528}, before any change outside the wrapper; the later hooks for Mode B (below) call \texttt{forward} for Mode A.
+
+\subsubsection{Mode B (temporal mode)}\label{mode-b-temporal-mode}
+
+Design from Q6 (I2): the tokens of frame t are the last-frame tokens of the causal clip
+
+\begin{verbatim}
+o_{t-21}, o_{t-18}, ..., o_{t-3}, o_t     (K = 8 frames, stride s = 3; levjepa.py:55-57)
+\end{verbatim}
+
+keeping only frames ≥ 0, so the clip is shorter in the first 21 steps of an episode. At the 20 Hz control rate this is 1.05 s of history with frames 0.15 s apart, close to LeVJEPA's pretraining spacing (\textasciitilde7.5 fps, 0.13 s). The same rule is used by both entry points that need history:
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{encode\_episode(frames)} (\texttt{levjepa.py:213-235}), precompute: all frames of one episode, time on dim 0; clips of equal length are batched together.
+\item
+  \texttt{encode\_step(obs)} + \texttt{reset\_history()} (\texttt{levjepa.py:237-256}), rollout: the newest frame of each env; the wrapper keeps the last 22 frames per env and clears them when the envs are reset. A different number of envs without a reset raises an error.
+\item
+  \texttt{forward} refuses Mode B (\texttt{levjepa.py:206-208}): the on-the-fly path (\texttt{precompute\_embeddings=false}) only sees W frames per sample and cannot give the same tokens.
+\end{itemize}
+
+Changes outside the wrapper (allowed for Mode B), both inert for encoders without these methods (DINOv2, Mode A):
+
+\begin{itemize}
+\tightlist
+\item
+  \texttt{utils/inference.py:57-59}: precompute calls \texttt{encode\_episode} if the encoder has it;
+\item
+  \texttt{train\_policy.py:353-363,\ 379}: rollout calls \texttt{encode\_step}, and \texttt{reset\_history()} right after \texttt{env.reset}. All envs of an evaluation batch are reset together and there is no auto-reset inside an episode (\texttt{envs/venv.py}, \texttt{envs/cube/cube\_env.py:937-978}), so one reset point is enough.
+\end{itemize}
+
+\subsection{Precision, memory and cost}\label{precision-memory-and-cost}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Stored features in float16} (\texttt{output\_dtype}, configs). Precompute keeps the tokens of every frame in host memory (\texttt{datasets/core.py:241}); in float32 LeVJEPA's features would peak at ≈125 GB, above the 121 GiB of the machine (Q6). In float16 the padded features are ≈36 GB (DINOv2 in float32: 35.6 GB) and a full Mode A run peaked at 61 GiB host memory. The trunk runs under bfloat16 autocast, which rounds its inputs more coarsely than float16, so this loses nothing the trunk sees (\texttt{tests/test\_fp16\_features.py}: relative loss difference 6e-7).
+\item
+  \textbf{Encoder in bfloat16} (\texttt{encoder\_dtype}, \texttt{levjepa.py:169-171}). On the GB10 in float32 a Mode B control step for 10 envs took 2.77 s, which made one Mode B run ≈36 h. Under bfloat16 autocast it takes 0.49 s. With bfloat16 the result for a clip depends on the batch shape (kernel choice), so every ViT call gets exactly 10 clips, the shape of a rollout step (\texttt{\_encode\_batched}, \texttt{levjepa.py:186-200}: the last batch is padded with copies and the extra outputs are dropped). With this, precompute and rollout give bit-identical tokens (T4, T5). D1--D3 give the same numbers in float32 and bfloat16 to three decimals.
+\item
+  \textbf{Encoder cost per control step}, 10 parallel envs, measured on an idle GPU (\texttt{scripts/tools/bench\_levjepa\_encoder.py}, \texttt{logs/bench\_levjepa\_encoder.log}):
+\end{itemize}
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3778}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2222}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2000}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+rollout, per control step
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+precompute, per frame
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+peak GPU memory
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Mode A, bfloat16 & \textbf{79 ms} & 8.2 ms & 1.9 GiB \\
+Mode B, bfloat16 & \textbf{488 ms} & 54 ms & 2.4 GiB \\
+Mode A, float32 (reference) & 288 ms & 29.5 ms & 1.4 GiB \\
+Mode B, float32 (reference) & 2768 ms & 254 ms & 2.1 GiB \\
+\end{longtable}}
+}
+
+Mode B costs 6.1× Mode A per step: it re-encodes an 8-frame clip every step. An exact cache from the episode start would be cheaper (T3), but not one that drops old frames (T3'), which a fixed-length window needs.
+
+\subsection{Token standardisation (from D1)}\label{token-standardisation-from-d1}
+
+D1 shows that \textasciitilde98\% of a LeVJEPA token is one vector shared by all tokens and that the per-dimension standard deviation is \textasciitilde0.17, against \textasciitilde1.7 for DINOv2. The trunk's input layer (\texttt{wte}, same learning rate and weight decay) would see a \textasciitilde10× weaker signal than with DINOv2, and a weaker LeVJEPA result would then measure scale, not representation. The wrapper therefore standardises every token, (token − mean) / std per dimension, with fixed statistics (\texttt{levjepa.py:134-144,\ 182-183}; \texttt{scripts/tools/levjepa\_token\_stats.py}) computed on 1,000 frames from episodes that are in the training split of all three seeds, separately for Mode A and Mode B and for the encoder precision in use. It is applied in the one function all entry points share, so all paths still give the same tokens. DINOv2 tokens are used as they come.
+
+\subsection{Tests}\label{tests}
+
+\texttt{pytest\ tests/}: 45 tests, all passing with the released checkpoint on the GPU (\texttt{logs/tests\_bonus.log}; 38 of them belong to Part 2, the other 7 to the bonus); tests that need the checkpoint are marked \texttt{checkpoint}.
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.3478}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.6522}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Test
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Result on the released checkpoint
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{T1} shapes and conventions (\texttt{test\_levjepa\_encoder.py}) & 16-frame 224-px clip: \texttt{{[}cls{]}} (1, 1024) and patches (1, 16, 196, 1024), i.e.~the model card's 1 + 16·14·14 tokens. What reaches the model is (x − mean) / std of the input, distinguishable from no and from double normalisation. −0.01, 1.01 and 255 are rejected; 0 and 1 accepted. Wrapper output equals LeVJEPA's reference loader on manually normalised input. \\
+\textbf{T2} causality (\texttt{test\_levjepa\_temporal.py}) & 8-frame clip, frame j replaced: frames before j change by exactly 0.0; frame j and later by 0.3--3.3 (max abs). \texttt{{[}cls{]}} changes too. \\
+\textbf{T3} prefix consistency & Frames 0..k of a 16-frame clip vs the clip truncated to k+1, all k: max difference 4e-5 (CPU) / 1e-4 (GPU) with tokens up to 26, i.e.~float32 round-off. So a KV cache that only appends from the episode start would be exact. \\
+\textbf{T3'} oldest frame leaving the window & Real Mode B clip (Cube frames 0, 3, \ldots, 21): dropping frame 0 changes the tokens of frame k = 1..7 by 137\%, 43\%, 29\%, 23\%, 19\%, 17\%, 17\% of their variation. Positions are counted from the clip start (RoPE) and cached keys/values already carry the dropped frame, so a cache with eviction would not be exact; Mode B re-encodes its clip each step. \\
+\textbf{T4} train/rollout parity (\texttt{test\_levjepa\_modeB.py}) & Two recorded Cube episodes, t = 0..44 (twice the 22-frame clip span): tokens stored by the training path (\texttt{TrajectoryEmbeddingDataset} → \texttt{encode\_episode}) and tokens computed step by step by the rollout path (\texttt{encode\_step}) differ by \textbf{0.0}, also after \texttt{reset\_history()} with the episodes swapped between envs. Without the reset, frame 0 of the next episode differs by 7.8, so a missing reset is caught. \\
+\textbf{T5} Mode A regression (\texttt{test\_precompute\_parity.py}) & Real config and Cube episodes: \texttt{precompute\_embeddings=true} and \texttt{false} give the trunk identical inputs on 33 windows including the padded ones at an episode start (max difference \textbf{0.0}), actions and goals identical. \\
+further & Mode B rule and misuse (5 tests), token standardisation (3), float16 features through the bfloat16 trunk (3), fused attention (2), the existing dataset test (1). \\
+\end{longtable}}
+}
+
+\subsection{Diagnostics}\label{diagnostics}
+
+1,000 Cube frames (50 episodes × 20 frames, fixed random choice), raw tokens (no standardisation), LeVJEPA in bfloat16 as in training (\texttt{scripts/tools/diagnostics.py}, \texttt{diagnostics\_bf16/}).
+
+\subsubsection{D1 feature statistics (patch tokens)}\label{d1-feature-statistics-patch-tokens}
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.4082}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1837}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2041}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2041}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+DINOv2 ViT-S/14
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+LeVJEPA Mode A
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+LeVJEPA Mode B
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+token norm & 47.1 ± 2.8 & 29.7 ± 0.25 & 29.5 ± 0.31 \\
+per-dimension std, mean (min--max) & 1.71 (0.81--6.61) & 0.170 (0.097--1.90) & 0.245 (0.137--1.44) \\
+norm of the mean token / mean norm & 0.66 & 0.98 & 0.96 \\
+effective rank & 33 & 22 & 50 \\
+PCs for 90\% of the variance & 56 & 62 & 129 \\
+\end{longtable}}
+}
+
+Figure B.1. The trunk's input layer does need normalisation for LeVJEPA (section 3); Mode B tokens spread their variance over more directions than Mode A (effective rank 50 vs 22), consistent with the temporal information in D3.
+
+\subsubsection{D2 patch-token PCA as RGB}\label{d2-patch-token-pca-as-rgb}
+
+Figure B.2 (first three principal components, fit on all 1,000 frames, three frames of a held-out episode). For all encoders the top components mostly encode patch position (smooth gradients for DINOv2, row and column stripes for LeVJEPA). The arm and gripper separate from the table, most clearly for LeVJEPA Mode B in the middle and late frames; the cubes do not, at 1--2 patches each they do not reach the top three components. Mode B at t = 0 looks different from its later frames: a one-frame clip has a different token distribution than long clips (see also T3', k = 1).
+
+\subsubsection{D3 state probe}\label{d3-state-probe}
+
+The states are in \texttt{latents.pth} of the Cube dataset (loaded at \texttt{datasets/cube.py:22}): a (550, 165, 37) float32 tensor, one OGBench state per frame, zero-padded after the episode end. Layout from \texttt{ogbench/manipspace/envs/cube\_env.py} (\texttt{compute\_observation}): 0--5 arm joint positions (rad), 6--11 joint velocities (rad/s), 12--14 effector position, 15--16 cos/sin of the effector yaw, 17 gripper opening ×3, 18 gripper contact, then per cube: position (19--21 and 28--30), quaternion, cos/sin of the yaw. Positions are (p − {[}0.425, 0, 0{]}) × 10 m, so one unit is 10 cm.
+
+Probe: ridge regression from frozen tokens to the state, trained on 40 episodes and scored on 10 held-out ones; lambda by 5-fold cross-validation over the training episodes. Linear on purpose: it measures what is readable from the tokens, not what a probe can learn. Inputs: all patch tokens flattened (keeps where things are, which positions need) and, in the JSON, their mean; raw 28×28 pixels as the floor. Held-out error per group, R² and RMSE (positions as Euclidean distance; in brackets: predicting the training mean):
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1294}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1412}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1412}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1412}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1765}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1176}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1529}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Input
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+effector position
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+cube 0 position
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+cube 1 position
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+joint velocities
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+gripper opening
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+joint positions
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+pixels 28×28 & 0.90, 4.0 cm & 0.31, 9.5 cm & 0.25, 13.7 cm & −0.11, 0.38 rad/s & 0.20, 0.68 & 0.47, 0.34 rad \\
+DINOv2 & 0.96, 2.4 cm & 0.35, 9.5 cm & 0.55, 8.4 cm & 0.03, 0.36 rad/s & 0.38, 0.60 & 0.60, 0.30 rad \\
+LeVJEPA Mode A & 0.95, 3.0 cm & 0.31, 9.8 cm & 0.48, 9.7 cm & 0.01, 0.36 rad/s & 0.29, 0.64 & 0.56, 0.30 rad \\
+LeVJEPA Mode B & 0.94, 3.4 cm & 0.35, 9.4 cm & 0.51, 9.7 cm & \textbf{0.41, 0.26 rad/s} & \textbf{0.75, 0.38} & \textbf{0.65}, 0.28 rad \\
+(predict mean) & 16.0 cm & 11.8 cm & 18.9 cm & 0.37 rad/s & 0.76 & 0.44 rad \\
+\end{longtable}}
+}
+
+The effector is read well by every encoder (2--3 cm). Cube positions are hard for all (8--10 cm against 12--19 cm), as expected for objects of one or two patches under a linear probe. As an image encoder, LeVJEPA (Mode A) is close to DINOv2 and slightly behind on the cubes. Only Mode B recovers joint velocities, which no single frame contains, and it reads the gripper opening much better; temporal context carries information the image encoders lack.
+
+\subsection{Limitations}\label{limitations}
+
+\begin{itemize}
+\tightlist
+\item
+  LeVJEPA runs in bfloat16, DINOv2 in float32. For LeVJEPA the diagnostics do not change between the two; one complete Mode A run in float32 (seed 1, discarded when the encoder moved to bfloat16) is kept as a precision check.
+\item
+  Mode B tokens at an episode start come from shorter clips and have a different distribution (D2, T3'); the trunk sees such tokens for the first 21 steps of every episode, in training and in rollout alike.
+\item
+  D1--D3 use 1,000 frames and a linear probe; they rank encoders, they do not bound what the policy can extract.
+\end{itemize}
+
+\subsection{Verbatim test output (released checkpoint, GPU)}\label{verbatim-test-output-released-checkpoint-gpu}
+
+T3' was run twice: first with the tiny random-weight ViT on the same Cube frames (0.1-0.3\%), then with the released checkpoint (the second line, used in the report).
+
+\begin{Verbatim}[fontsize=\scriptsize]
+$ cat logs/T1_levjepa_encoder.log   (excerpt)
+======================= 15 passed, 2 warnings in 29.60s ========================
+
+$ cat logs/T2_T3_T5.log   (excerpt)
+tests/test_levjepa_temporal.py::test_T2_causality[real-0]
+T2 j=0: max |diff| per frame ['3.3e+00', '2.5e+00', '1.1e+00', '8.7e-01', '9.4e-01', '6.5e-01', '8.2e-01',
+    '6.2e-01'], cls 6.7e-02
+PASSED
+tests/test_levjepa_temporal.py::test_T2_causality[real-3]
+T2 j=3: max |diff| per frame ['0.0e+00', '0.0e+00', '0.0e+00', '3.1e+00', '1.0e+00', '1.8e+00', '4.9e-01',
+    '3.1e-01'], cls 5.3e-02
+PASSED
+tests/test_levjepa_temporal.py::test_T2_causality[real-7]
+T2 j=7: max |diff| per frame ['0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00',
+    '2.4e+00'], cls 3.4e-02
+PASSED
+tests/test_levjepa_temporal.py::test_T3_prefix_consistency[real]
+T3: max |diff| between frames 0..k of the 16-frame clip and the clip truncated to k+1, per k: ['2.3e-05',
+    '2.1e-05', '1.5e-05', '1.7e-05', '1.3e-05', '1.4e-05', '1.2e-05', '1.3e-05', '1.7e-05', '1.5e-05',
+    '1.1e-05', '4.0e-05', '2.9e-05', '1.9e-05', '2.0e-05', '0.0e+00'] (largest |token| 26.0)
+PASSED
+T5: 33 windows from episodes [0, 1] (2 padded at an episode start), max |obs_true - obs_false| = 0.0e+00;
+    actions and goals identical
+PASSED
+======================== 9 passed in 370.18s (0:06:10) =========================
+
+$ cat logs/T3_eviction.log   (excerpt)
+T3' (Cube episode 0, frames 0, 3, ..., 21): dropping frame 0 changes the tokens of frame k = 1..7 by ['0.3%',
+    '0.3%', '0.2%', '0.1%', '0.1%', '0.1%', '0.1%'] of their variation (max |diff| ['0.01', '0.00', '0.01',
+    '0.00', '0.00', '0.00', '0.00'])
+PASSED
+T3' (Cube episode 0, frames 0, 3, ..., 21): dropping frame 0 changes the tokens of frame k = 1..7 by ['137.5%',
+    '42.7%', '29.3%', '22.9%', '19.1%', '17.0%', '17.0%'] of their variation (max |diff| ['6.39', '1.72',
+    '1.05', '1.24', '1.05', '0.95', '1.22'])
+PASSED
+======================= 2 passed, 8 deselected in 51.58s =======================
+
+$ cat logs/T4_T5_bf16.log   (excerpt)
+T4: max |training - rollout| over t = 0..44: envs (ep0, ep1) 0.0e+00, 0.0e+00; after reset, swapped (ep1, ep0)
+    over t = 0..22: 0.0e+00, 0.0e+00; without reset, frame 0 of the next episode differs by 7.8e+00
+PASSED
+PASSED
+============================== 2 passed in 54.33s ==============================
+
+$ cat logs/tests_bonus.log   (excerpt)
+45 passed, 5 warnings in 408.10s (0:06:48)
+
+\end{Verbatim}
+
+\subsection{Diagnostic figures}\label{diagnostic-figures}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\linewidth]{figures/d1_spectrum.png}
+\caption{D1: eigenvalue spectrum of the patch-token covariance (DINOv2, LeVJEPA Mode A, Mode B; raw tokens, 1,000 frames).}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/d2_pca_rgb.png}
+\caption{D2: first three principal components of the patch tokens as RGB, three frames of a held-out episode.}
+\end{figure}

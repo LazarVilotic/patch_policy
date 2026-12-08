@@ -1,0 +1,41 @@
+run,config,seed,train_layers,rollout_layers,entered,entered_se,both_cubes,logged_max,final_in_training_eval,gpu_hours,peak_gpu_GiB,peak_host_GiB,features_GB,epoch_min,encoder_ms_per_step,policy_ms_per_step
+R1_dinov2_s1,R1 DINOv2 patch,1,last,as trained,1.1,0.092,0.47,1.49,1.18,10.19,12.7,60.2,35.6,13.72,54.1,88.2
+R1_dinov2_s2,R1 DINOv2 patch,2,last,as trained,1.29,0.088,0.57,1.51,1.43,10.19,12.8,60.4,35.6,13.74,54.2,84.1
+R1_dinov2_s3,R1 DINOv2 patch,3,last,as trained,1.3,0.089,0.59,1.56,1.24,10.57,12.7,60.4,35.6,14.32,51.4,80.8
+R2_levjepa_modeA_s1,R2 LeVJEPA Mode A,1,last,as trained,1.05,0.094,0.46,1.36,1.19,8.76,11.0,61.2,36.3,10.66,79.4,65.6
+R2_levjepa_modeA_s2,R2 LeVJEPA Mode A,2,last,as trained,1.16,0.094,0.53,1.1,1.09,9.31,11.0,61.4,36.3,10.68,79.4,65.2
+R2_levjepa_modeA_s3,R2 LeVJEPA Mode A,3,last,as trained,1.12,0.091,0.48,1.21,1.21,9.22,11.0,61.2,36.3,10.64,79.4,64.9
+R3_levjepa_modeB_s1,R3 LeVJEPA Mode B,1,last,as trained,0.86,0.088,0.32,0.93,0.81,13.3,11.3,61.3,36.3,10.58,488.0,57.0
+R3_levjepa_modeB_s2,R3 LeVJEPA Mode B,2,last,as trained,1.13,0.085,0.43,1.13,0.95,13.53,11.3,61.3,36.3,10.58,488.0,64.2
+R3_levjepa_modeB_s3,R3 LeVJEPA Mode B,3,last,as trained,0.87,0.087,0.32,0.91,0.78,13.44,11.3,61.5,36.3,10.64,488.0,54.8
+R4_levjepa_modeB_w1_s1,"R4 LeVJEPA Mode B, window 1",1,last,as trained,1.0,0.093,0.43,1.09,1.09,10.23,6.6,61.5,36.3,5.55,488.0,24.5
+A_dinov2_actscale1_s1,"Ablation: DINOv2 patch, act_scale 1",1,last,as trained,1.01,0.086,0.37,1.19,0.9,10.6,12.7,36.3,35.6,13.86,20.8,40.2
+B3b_dinolayers_mean_s1,"Bonus (b) DINOv2 4 layers, mean (p = 0)",1,6+8+10+12,as trained,1.45,0.086,0.69,1.58,1.32,10.4,12.9,69.3,71.2,14.17,21.1,40.5
+B3b_dinolayers_mean_s1,"Bonus (b) DINOv2 4 layers, mean (p = 0)",1,6+8+10+12,6+8,0.45,0.052,0.01,,,,,,,,,
+B3b_dinolayers_mean_s1,"Bonus (b) DINOv2 4 layers, mean (p = 0)",1,6+8+10+12,6,0.08,0.027,0.0,,,,,,,,,
+B3b_dinolayers_mean_s1,"Bonus (b) DINOv2 4 layers, mean (p = 0)",1,6+8+10+12,8,0.21,0.041,0.0,,,,,,,,,
+B3b_dinolayers_mean_s1,"Bonus (b) DINOv2 4 layers, mean (p = 0)",1,6+8+10+12,10+12,0.04,0.02,0.0,,,,,,,,,
+B3b_dinolayers_mean_s1,"Bonus (b) DINOv2 4 layers, mean (p = 0)",1,6+8+10+12,10,0.06,0.024,0.0,,,,,,,,,
+B3b_dinolayers_mean_s1,"Bonus (b) DINOv2 4 layers, mean (p = 0)",1,6+8+10+12,12,0.04,0.02,0.0,,,,,,,,,
+B3b_dinolayers_mean_s2,"Bonus (b) DINOv2 4 layers, mean (p = 0)",2,6+8+10+12,as trained,1.49,0.082,0.7,1.6,1.45,10.42,13.0,70.3,71.2,14.1,21.2,40.6
+B3b_dinolayers_mean_s2,"Bonus (b) DINOv2 4 layers, mean (p = 0)",2,6+8+10+12,6+8,0.36,0.05,0.01,,,,,,,,,
+B3b_dinolayers_mean_s2,"Bonus (b) DINOv2 4 layers, mean (p = 0)",2,6+8+10+12,6,0.08,0.027,0.0,,,,,,,,,
+B3b_dinolayers_mean_s2,"Bonus (b) DINOv2 4 layers, mean (p = 0)",2,6+8+10+12,8,0.28,0.049,0.02,,,,,,,,,
+B3b_dinolayers_mean_s2,"Bonus (b) DINOv2 4 layers, mean (p = 0)",2,6+8+10+12,10+12,0.04,0.02,0.0,,,,,,,,,
+B3b_dinolayers_mean_s2,"Bonus (b) DINOv2 4 layers, mean (p = 0)",2,6+8+10+12,10,0.06,0.024,0.0,,,,,,,,,
+B3b_dinolayers_mean_s2,"Bonus (b) DINOv2 4 layers, mean (p = 0)",2,6+8+10+12,12,0.04,0.02,0.0,,,,,,,,,
+B3c_dinolayers_p05_s1,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",1,6+8+10+12,as trained,1.58,0.074,0.73,1.72,1.58,10.42,12.9,69.7,71.2,14.14,21.3,40.7
+B3c_dinolayers_p05_s1,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",1,6+8+10+12,6+8,1.55,0.078,0.73,,,,,,,,,
+B3c_dinolayers_p05_s1,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",1,6+8+10+12,6,1.46,0.08,0.65,,,,,,,,,
+B3c_dinolayers_p05_s1,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",1,6+8+10+12,8,1.49,0.08,0.68,,,,,,,,,
+B3c_dinolayers_p05_s1,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",1,6+8+10+12,10+12,1.47,0.08,0.66,,,,,,,,,
+B3c_dinolayers_p05_s1,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",1,6+8+10+12,10,1.53,0.078,0.71,,,,,,,,,
+B3c_dinolayers_p05_s1,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",1,6+8+10+12,12,1.17,0.083,0.44,,,,,,,,,
+B3c_dinolayers_p05_s2,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",2,6+8+10+12,as trained,1.35,0.088,0.62,1.72,1.65,10.46,13.0,69.8,71.2,14.18,21.0,40.9
+B3c_dinolayers_p05_s2,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",2,6+8+10+12,6+8,1.4,0.085,0.64,,,,,,,,,
+B3c_dinolayers_p05_s2,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",2,6+8+10+12,6,1.34,0.088,0.61,,,,,,,,,
+B3c_dinolayers_p05_s2,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",2,6+8+10+12,8,1.34,0.088,0.61,,,,,,,,,
+B3c_dinolayers_p05_s2,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",2,6+8+10+12,10+12,1.31,0.091,0.61,,,,,,,,,
+B3c_dinolayers_p05_s2,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",2,6+8+10+12,10,1.26,0.088,0.55,,,,,,,,,
+B3c_dinolayers_p05_s2,"Bonus (c) DINOv2 4 layers, random subsets (p = 0.5)",2,6+8+10+12,12,1.22,0.089,0.53,,,,,,,,,
+discarded_R2_levjepa_modeA_s1_fp32,"R2 LeVJEPA Mode A, fp32 encoder (discarded)",1,last,as trained,1.13,0.088,0.46,1.23,1.16,9.57,11.3,61.3,36.3,10.77,329.5,67.3

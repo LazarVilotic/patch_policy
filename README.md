@@ -10,6 +10,182 @@ https://github.com/user-attachments/assets/3de8fc0d-9411-41f3-84c3-9e79b899e144
 
 This repo contains code for training and reproducing sim environment experiments across four simulation environments: Push-T, Block Pushing, LIBERO Goal, and Cube.
 
+## This fork: LeVJEPA-1.5-Large in Patch Policy, evaluated on Cube
+
+Branch `levjepa-integration` integrates [LeVJEPA-1.5-Large](https://huggingface.co/galilai-group/LeVJEPA-1.5-Large) into Patch Policy (VQ-BeT head) in two modes and evaluates it on OGBench `cube-double-v1`:
+
+- Mode A: image mode, every frame encoded as a one-frame clip.
+- Mode B: temporal mode, a causal 8-frame clip at stride 3 per control step, with identical tokens in training and rollout.
+
+| Deliverable | Where |
+|---|---|
+| Report (5 pages + appendices A-E) | [`REPORT.pdf`](REPORT.pdf); LaTeX source in `report/` |
+| Every run, one row each | [`results.csv`](results.csv) (copy of `results/results.csv`) |
+| Tables, learning curves, run metadata | `results/summary.md`, `results/runs.json`, `results/*.png` |
+| Failure videos (Q13) and contact sheets | `results/failure_videos/`, `results/failure_sheets/` |
+| Diagnostics D1-D3 (json + figures) | `results/diagnostics_bf16/`, `results/diagnostics_fp32/` |
+| Checkpoint and dataset hashes, HF commits | `notes/checkpoint_hashes.txt`, `notes/dataset_hashes.txt`, `notes/hf_commits.txt` |
+| Logs of every run, evaluation, test and benchmark | `logs/` (the three queue logs, which repeat the run logs, as `.log.gz`) |
+
+**Headline result.** Unbiased evaluation: `model_final.pt` on 100 fixed initial states, 3 seeds, entered cubes out of 2.
+
+| Run | Encoder | Entered (mean ± SD) |
+|---|---|---|
+| R1 | DINOv2 ViT-S/14 | 1.23 ± 0.11 |
+| R2 | LeVJEPA Mode A | 1.11 ± 0.06 |
+| R3 | LeVJEPA Mode B | 0.95 ± 0.15 |
+
+In this setup, temporal context from the encoder does not help. Details are in `REPORT.pdf`.
+
+**What changed in the code:**
+
+| Area | Files |
+|---|---|
+| Encoder wrapper | `models/encoder/levjepa.py`; configs `configs/encoder/levjepa_mode{A,B}.yaml` |
+| Bonus encoder | `models/encoder/dino_layers.py`, config `dino_layers_patch.yaml` |
+| Forced training config | `configs/train_cube_1gpu_forced.yaml` |
+| Policy changes | SDPA attention in `models/vq_behavior_transformer/gpt.py`; layer fusion in `bet.py` |
+| Mode B hooks | `utils/inference.py`, `train_policy.py` |
+| fp16 features and in-place padding | `datasets/core.py` |
+| Tests | `tests/` |
+| Tools | `scripts/`, `scripts/tools/` |
+
+### What is not in this repository
+
+- **LeVJEPA code and weights.** They are CC BY-NC 4.0 and are not vendored:
+  - code: `https://github.com/MLO-lab/LeVJEPA` at commit `a748e0f`;
+  - checkpoint: `galilai-group/LeVJEPA-1.5-Large` at HF commit `7479a97b`;
+  - `model.safetensors` sha256 `97865db825d8ca2b0d39e66cd12d2d41477e9304ab959116cbcddc1c0206f820`.
+- **Datasets**: `gaoyuezhou/patch-policy-datasets` at HF commit `1bf160e2`.
+- **`outputs/`**: model checkpoints and cached features.
+
+### FuseReg (bonus)
+
+The layer-subset regulariser is implemented from the paper, arXiv 2609.31620 v1, Sec. 3.2: `sample_fusion_mask` and `_fuse_layers` in `bet.py`, tested in `tests/test_layer_fusion.py`.
+
+The official repository was read only for comparison and is not used as code: `Hongyang-Du/FuseReg`, main at `b8fb39c` (8 Dec 2026), file `src/stage1/combine.py`. It differs from the paper in three ways: it repairs empty draws uniformly, adds a final-layer surrogate loss, and defaults to p = 0.3.
+
+### Setup (NVIDIA GB10, aarch64, CUDA 13; shared machine, everything under `~/lazar_zadatak`)
+
+```bash
+conda create -p ~/lazar_zadatak/.env python=3.12 -y
+git clone -b levjepa-integration https://github.com/LazarVilotic/patch_policy.git ~/lazar_zadatak/patch_policy
+cd ~/lazar_zadatak/patch_policy
+bash scripts/setup_env.sh        # torch cu130 + packages; frozen list: logs/env_freeze.txt
+bash scripts/download_data.sh    # Push-T + Cube datasets, LeVJEPA checkpoint, sha256 and HF commits
+git clone https://github.com/MLO-lab/LeVJEPA.git ~/lazar_zadatak/LeVJEPA && git -C ~/lazar_zadatak/LeVJEPA checkout a748e0f
+cp scripts/env.sh scripts/run_train.sh ~/lazar_zadatak/
+mkdir -p ~/lazar_zadatak/tools ~/lazar_zadatak/logs && cp scripts/tools/mem_watch.sh scripts/tools/ts.py ~/lazar_zadatak/tools/
+# set dataset_root (and save_path) in configs/env_vars/env_vars.yaml, as in the upstream instructions below
+source ~/lazar_zadatak/env.sh    # activates the env, sets MUJOCO_GL, LEVJEPA_*; cd's into the repo
+```
+
+The LeVJEPA token statistics used by the wrapper are computed on training-split frames only:
+
+```bash
+for m in A B; do
+  python scripts/tools/levjepa_token_stats.py --mode $m --device cuda --encoder_dtype bfloat16 \
+      --out $LEVJEPA_STATS/levjepa_mode${m}_bf16_stats.pt
+done
+```
+
+### Commands for every number in the report
+
+All commands run from `~/lazar_zadatak/patch_policy` after `source ~/lazar_zadatak/env.sh`.
+
+- Training writes `outputs/<run>/` and `~/lazar_zadatak/logs/<run>.log`.
+- `collect_results.py` writes `~/lazar_zadatak/results/`; the `results/` folder here is a copy of it.
+
+**Part 0: smoke test, timing, compute plan**
+
+| Number | Command | Log |
+|---|---|---|
+| Push-T smoke test | `bash scripts/run_pusht_smoke.sh` | `logs/pusht_smoke.log` |
+| Cube cost per epoch and evaluation, peak memory (≈101 GPU-h per unchanged run) | `bash scripts/run_cube_timing.sh` | `logs/cube_timing.log`, `logs/cube_timing_mem.csv` |
+| SDPA equivalence and speed; bf16 trunk speed-up (2.14×) | `python scripts/tools/bench_sdpa.py`; `python scripts/tools/bench_precision.py` | `logs/bench_sdpa.log`, `logs/bench_precision.log` |
+
+**Part 1**
+
+| Number | Command |
+|---|---|
+| Q8: evaluation seeding has no effect | `python scripts/tools/check_eval_seeds.py` |
+
+**Part 2: tests and diagnostics**
+
+| Number | Command | Log |
+|---|---|---|
+| All 45 tests (T1-T5, Mode B rules, token stats, fp16, SDPA, fusion) | `LEVJEPA_TEST_DEVICE=cuda python -m pytest tests/ -q -p no:cacheprovider` | `logs/tests_bonus.log` |
+| T1 values | `LEVJEPA_TEST_DEVICE=cuda python -m pytest tests/test_levjepa_encoder.py -q -s` | `logs/T1_levjepa_encoder.log` |
+| T2, T3, T5 values | `LEVJEPA_TEST_DEVICE=cuda python -m pytest tests/test_levjepa_temporal.py tests/test_precompute_parity.py -k "not eviction" -v -s` | `logs/T2_T3_T5.log` |
+| T3' (eviction) | `LEVJEPA_TEST_DEVICE=cuda python -m pytest tests/test_levjepa_temporal.py -k eviction -s` | `logs/T3_eviction.log` |
+| T4 (bf16 train/rollout parity) and T5 | `LEVJEPA_TEST_DEVICE=cuda python -m pytest tests/test_levjepa_modeB.py tests/test_precompute_parity.py -k "T4 or T5" -s` | `logs/T4_T5_bf16.log` |
+| LeVJEPA encoder cost (Mode A 79 ms / Mode B 488 ms per step; fp32 reference) | `python scripts/tools/bench_levjepa_encoder.py`; `python scripts/tools/bench_levjepa_encoder.py --encoder_dtype float32` | `logs/bench_levjepa_encoder.log`, `logs/bench_levjepa_encoder_fp32.log` |
+| D1-D3, Figures B.1 and B.2 | `python scripts/tools/diagnostics.py --device cuda --encoder_dtype bfloat16 --out ~/lazar_zadatak/diagnostics_bf16` | `logs/diagnostics_bf16.log`, `results/diagnostics_bf16/` (fp32 check: `results/diagnostics_fp32/`) |
+
+**Part 3: training runs (R1-R4)**
+
+All runs use `configs/train_cube_1gpu_forced.yaml`, 40 epochs. The queues ran them in order:
+
+- `scripts/queue_r1.sh`: R1 seeds 2 and 3 after seed 1;
+- `scripts/queue_main.sh`: R2, R3, R4.
+
+Single runs:
+
+```bash
+bash ~/lazar_zadatak/run_train.sh R1_dinov2_s1 1                      # seeds 2, 3: R1_dinov2_s2 2, R1_dinov2_s3 3
+bash ~/lazar_zadatak/run_train.sh R2_levjepa_modeA_s1 1 encoder=levjepa_modeA
+bash ~/lazar_zadatak/run_train.sh R3_levjepa_modeB_s1 1 encoder=levjepa_modeB
+bash ~/lazar_zadatak/run_train.sh R4_levjepa_modeB_w1_s1 1 encoder=levjepa_modeB window_size=1 goal_window_size=1 eval_window_size=1
+bash ~/lazar_zadatak/run_train.sh A_dinov2_actscale1_s1 1 model.act_scale=1   # act_scale ablation ("what did not work")
+```
+
+**Evaluation and result tables**
+
+| Number | Command |
+|---|---|
+| Unbiased evaluation (100 fixed initial states, reset seeds 100000-100099), per run | `python scripts/tools/eval_unbiased.py outputs/<run> --episodes 100`, or `bash scripts/queue_eval.sh` for all R1-R4 |
+| Results table, `results.csv`, learning curves, GPU-h, memory, feature size | `python scripts/tools/collect_results.py --out ~/lazar_zadatak/results --include_discarded` |
+| Q9 tests, pooled seed SD, MDE, logged-max bias; B3 tests; Q13 outcome counters and Fisher test; re-evaluation noise | `python scripts/tools/analysis_stats.py --outputs outputs --runs_json ~/lazar_zadatak/results/runs.json` |
+| VQ codebook use: collapse at `act_scale` 500 vs the ablation | `python scripts/tools/check_vq_codes.py outputs/R1_dinov2_s1 --checkpoint model_final.pt`, then the same for `outputs/A_dinov2_actscale1_s1` (`notes/vq_codes_ablation.md`) |
+
+The two discarded fp32 runs (`discarded_R2_levjepa_modeA_s1_fp32`, `discarded_R3_levjepa_modeB_s1_fp32`) ran at commit `43ba0ef`, before the encoder moved to bf16. Their folders were renamed afterwards.
+
+**Part 4: analysis**
+
+| Number | Command | Log |
+|---|---|---|
+| Q12: parameters and batch-1 / batch-10 latency | `python scripts/tools/q12_params_latency.py R1_dinov2_s1 R2_levjepa_modeA_s1 R3_levjepa_modeB_s1 B3b_dinolayers_mean_s1` | `logs/q12_params_latency.log` |
+| Q13: 12 failure videos per configuration (seed 1) and the re-evaluations | `bash scripts/queue_failures.sh`, i.e. `eval_unbiased.py outputs/<run> --episodes 100 --failure_videos 12` | `logs/queue_failures.log` |
+| Q13 contact sheets | `python scripts/tools/failure_contact_sheets.py --out ~/lazar_zadatak/results/failure_sheets outputs/R1_dinov2_s1 outputs/R2_levjepa_modeA_s1 outputs/R3_levjepa_modeB_s1 outputs/R4_levjepa_modeB_w1_s1` | |
+
+The Q13 failure categories were labelled by watching the videos. The shuttling counts used for the Fisher test are written in `analysis_stats.py`.
+
+**Bonus: layer fusion, DINOv2 blocks 6, 8, 10, 12**
+
+`bash scripts/queue_bonus.sh` ran the ablation, the four runs below, their unbiased evaluation and the B4 rollouts. Single steps:
+
+```bash
+python scripts/tools/bench_dino_layers.py                                   # B5 -> logs/bench_dino_layers.log
+bash ~/lazar_zadatak/run_train.sh B3b_dinolayers_mean_s1 1 encoder=dino_layers_patch model.fusion_p=0.0   # (b); seed 2: _s2 2
+bash ~/lazar_zadatak/run_train.sh B3c_dinolayers_p05_s1  1 encoder=dino_layers_patch model.fusion_p=0.5   # (c); seed 2: _s2 2
+python scripts/tools/eval_unbiased.py outputs/B3b_dinolayers_mean_s1 --episodes 100                      # B3, all 4 layers
+python scripts/tools/eval_unbiased.py outputs/B3b_dinolayers_mean_s1 --episodes 100 --fusion_subset 0    # B4
+```
+
+For B4, `--fusion_subset` takes indices into (6, 8, 10, 12). The queue ran `0`, `1`, `2`, `3`, `2,3` and `0,1`, which are layers 6, 8, 10, 12, 10+12 and 6+8. Variant (a) is R1 seeds 1 and 2.
+
+**Report**
+
+```bash
+cd report && xelatex main.tex && xelatex main.tex && cp main.pdf ../REPORT.pdf
+```
+
+`report/appendix_*.tex` are generated from the author's notes with pandoc. They are committed, so the PDF builds from this folder alone.
+
+---
+
+*Below: the original Patch Policy README.*
+
 ## Getting Started
 
 1. [Setup](#setup)

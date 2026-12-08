@@ -1,0 +1,482 @@
+\subsection{Q9. Results table and verdict}\label{q9.-results-table-and-verdict}
+
+Cube (cube-double-v1), 40 epochs, \texttt{train\_cube\_1gpu\_forced}, identical optimiser, batch, policy
+size and evaluation for R1-R4. \texttt{entered} = mean number of cubes placed (0-2).
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0519}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.3377}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0519}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1948}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1558}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0649}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Run
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Encoder, mode
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Seeds
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Unbiased per seed
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\textbf{Unbiased, mean ± SD}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Logged (max), mean ± SD
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Both cubes
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+R1 & DINOv2 ViT-S/14 patch & 3 & 1.10 / 1.29 / 1.30 & \textbf{1.23 ± 0.11} & 1.52 ± 0.04 & 0.54 \\
+R2 & LeVJEPA-1.5-L, Mode A (image) & 3 & 1.05 / 1.16 / 1.12 & \textbf{1.11 ± 0.06} & 1.22 ± 0.13 & 0.49 \\
+R3 & LeVJEPA-1.5-L, Mode B (8-frame clip, stride 3) & 3 & 0.86 / 1.13 / 0.87 & \textbf{0.95 ± 0.15} & 0.99 ± 0.12 & 0.36 \\
+R4 & Mode B, trunk window 1 & 1 & 1.00 & \textbf{1.00} & 1.09 & 0.43 \\
+\end{longtable}}
+}
+
+Each per-seed value has a standard error of about 0.09 (100 rollouts).
+
+\textbf{Verdict: no.} In this setup, temporal context from the encoder does not help on Cube. The
+direct test is R3 vs R2: same encoder and weights, the only change is the context the encoder
+sees. The point estimate goes the wrong way, Mode B − Mode A = \textbf{−0.16}. Across seeds this is
+not significant (t = −1.67, p = 0.17, 3 vs 3 seeds). Pooling all 300 episodes per configuration
+gives p = 0.03, but that test treats episodes from the same seed as independent, so it
+overstates the evidence. R4 removes the trunk's own history from Mode B and scores 1.00, within
+noise of R3. The encoder's context therefore at most replaces the trunk window; it does not add
+to it. The ordering of all three is DINOv2 \textgreater{} Mode A \textgreater{} Mode B. Only DINOv2 vs Mode B approaches
+significance (−0.28; p = 0.065 over seeds, p \textless{} 0.001 over pooled episodes).
+
+\textbf{Is the difference larger than seed noise?} No.~Seed SD is 0.06-0.15, pooled 0.11. The R3−R2
+gap is about 1.4 pooled SDs. Most of that seed spread is evaluation noise, not training noise:
+100 rollouts scored 0, 1 or 2 give an SE of 0.09 per checkpoint, which alone accounts for the observed
+spread (expected SD of a seed mean from episode sampling: 0.09). On top of this, the evaluation
+itself is not bit-reproducible. Re-running the same checkpoint on the same 100 initial states
+moved the score by −0.04 to +0.10 (7 runs, SD of the difference 0.05). For R1 seed 1, 15 of
+100 episodes changed outcome. The cause is GPU floating-point nondeterminism amplified by
+contact-rich dynamics. Our seed SD is about four times the paper's 0.03.
+
+\textbf{Smallest detectable effect.} With 3 seeds per arm and seed SD 0.11, a two-sided t-test at
+α = 0.05 detects a difference only if it exceeds about \textbf{0.26} (observed exactly, 50\% power).
+Detecting it with 80\% power needs about \textbf{0.35}. With 2 seeds, as in the bonus, these become 0.49
+and 0.65. The setup can therefore rule out large effects of temporal context: an improvement of
++0.35 or more over Mode A is unlikely. Many of the gaps between encoders in the paper's
+table are below what it can resolve (DINOv2 vs V-JEPA 2: 0.01; DINOv2 vs SigLIP 2: 0.18). The cheapest way to tighten this is more
+rollouts per checkpoint (500 rollouts → SE ≈ 0.04), not more seeds.
+
+\textbf{Logged numbers would mislead.} The max-over-evaluations bias is +0.29 for R1, +0.11 for R2 and
++0.04 for R3. It differs by encoder because it grows with how much a run's curve fluctuates near
+its top. Comparing logged numbers would double the apparent DINOv2 − Mode B gap (0.53 instead of
+0.28).
+
+Scope: 40 epochs instead of 200, and a VQ head collapsed to one code (see ``what did not work'';
+the act\_scale = 1 ablation, 1.01 vs 1.10, shows the collapse is not what limits the policy).
+The verdict is about this budget, not about LeVJEPA in general.
+
+\subsection{Q10. What the DINOv2 ViT-S vs LeVJEPA ViT-L comparison confounds}\label{q10.-what-the-dinov2-vit-s-vs-levjepa-vit-l-comparison-confounds}
+
+R1 vs R2 (1.23 vs 1.11) changes many things at once. R2 vs R3 does not: the encoder, its weights
+and the pipeline are shared, which is why Q9 rests on that comparison.
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0237}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1124}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1716}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3373}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3550}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\#
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Factor
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+R1: DINOv2 ViT-S/14
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+R2: LeVJEPA-1.5-L
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Do the paper's tables speak to it?
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+1 & Objective, which tokens get a loss & DINO + iBOT, masked \textbf{patch} tokens supervised & JEPA + SIGReg, \textbf{only {[}cls{]}} supervised & Partly. Table 7 varies the objective (DINOv2 1.35, V-JEPA 2 1.36, SigLIP 2 1.17, DINOv3 0.96), but each row also changes size, data and grid \\
+2 & Pretraining data & 142M curated images & \textasciitilde5,300 h of video & Partly. WebSSL (DINOv2 objective, 2B web images) 1.68 vs DINOv2 1.35, confounded with size \\
+3 & Encoder size and token width & 21M params, width 384 & 303M params, width 1024; the trunk's input projection grows 2.7× & No encoder-size ablation within one family. Table 3 gives only cost; Table 13 scales the \emph{policy} (Push-T) \\
+4 & Token grid & patch 14, 16×16 = 256 tokens & patch 16, 14×14 = 196 tokens: coarser localisation, shorter trunk sequence & Indirectly. Table 4 (Push-T only) shows fewer tokens hurt (256 → 64: 0.69 → 0.52) \\
+5 & Input vs pretraining distribution & images, as in pretraining & pretrained on 16-frame clips with \textasciitilde95\% of tokens dropped; Mode A feeds 1 frame with all 196 tokens & No \\
+6 & Feature pipeline & final LayerNorm, fp32 & our per-dimension standardisation (D1), bf16 encoder, fp16 storage & No.~We checked precision ourselves: Mode A in fp32 scored 1.13, in bf16 1.05, within one SE \\
+7 & Hyperparameters & lr, window, act\_scale set by the authors with ViT-S/ViT-L image encoders & used unchanged, not re-tuned for 1024-wide tokens & Table 9 uses one setting per task for all encoders, so the paper's tables carry this confound too \\
+8 & Layer read & last layer & last layer; its patch tokens get no direct loss at any layer, so another layer may suit better & No.~In our bonus B4, for the DINOv2 policy trained on random layer subsets, layer 12 alone is the weakest of the four \\
+\end{longtable}}
+}
+
+\textbf{The most important confound is encoder scale (\#3).} It is large (14× parameters), and the
+paper's own numbers suggest it matters on Cube: the one ViT-L trained with DINOv2's recipe
+(WebSSL) beats DINOv2 ViT-S by 0.33. It also points in LeVJEPA's favour, so R1 vs R2 likely
+\emph{understates} how far LeVJEPA's objective and data trail a DINO-style encoder of the same size.
+
+\textbf{The run that removes it:} R1 with \textbf{DINOv2 ViT-L/14} (\texttt{dinov2\_vitl14}, 304M, width 1024,
+256 tokens), same config, seeds 1-3. DINOv2-L vs DINOv2-S isolates scale. DINOv2-L vs LeVJEPA-L
+then differs in objective, data and grid at equal size and width. The cost is that of R2
+(features 256 × 1024 in fp16 ≈ 47 GB; \textasciitilde10 GPU-h per seed).
+
+\subsection{Q11. Did D1-D3 predict the ranking?}\label{q11.-did-d1-d3-predict-the-ranking}
+
+Policy ranking (Q9): DINOv2 1.23 \textgreater{} Mode A 1.11 \textgreater{} Mode B 0.95.
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2828}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.5253}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1414}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0505}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Diagnostic
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+What it says
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Predicted ranking
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Right?
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+D1 effective rank & Mode B 50, DINOv2 33, Mode A 22 & B \textgreater{} DINOv2 \textgreater{} A & No \\
+D2 PCA & arm and gripper separate most clearly for Mode B; cubes separate for no encoder & B ≥ others & No \\
+D3, dynamic groups (joint velocity R², gripper opening R²) & Mode B 0.41 / 0.75, DINOv2 0.03 / 0.38, Mode A 0.01 / 0.29 & B ≫ DINOv2 \textgreater{} A & No \\
+D3, localisation (effector, cube 0, cube 1 RMSE) & DINOv2 2.4 / 9.5 / 8.4 cm, Mode A 3.0 / 9.8 / 9.7 cm, Mode B 3.4 / 9.4 / 9.7 cm & DINOv2 \textgreater{} A ≈ B & Mostly \\
+\end{longtable}}
+}
+
+The headline diagnostics predicted the wrong winner. Every measure of ``more information''
+favoured Mode B: a richer spectrum, cleaner arm segmentation, and joint velocities and gripper
+state that no single frame contains. Mode B is last in the policy. Only the localisation
+columns of D3 order the encoders as the policy does, and there the margins are a few
+centimetres. For the cubes, the encoders are barely separable from each other or from the
+28×28-pixel floor (8-10 cm against 9.5-14 cm). D1 was still useful: it showed that LeVJEPA
+tokens need standardising (Part 2), which is about scale, not ranking.
+
+\textbf{Why the proxies failed here:}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{They measured information the policy did not lack.} Velocity is redundant for a trunk that
+  already sees a window of frames. R4 (Mode B with a trunk window of 1) scores the same as R3,
+  so the encoder's history only replaced the trunk's.
+\item
+  \textbf{In behaviour cloning, more decodable history can hurt.} Consecutive expert actions are
+  strongly autocorrelated (R² 0.76-0.92), and joint velocity largely encodes the previous
+  action. A policy can lean on it instead of on the scene, which is the copycat failure. Mode B
+  has a lower test loss than Mode A (1.27 vs 1.41, seed 1) and worse rollouts. Offline fit, like a probe, rewards exactly this shortcut.
+\item
+  \textbf{They were insensitive where the task is decided.} Most failures happen during grasping and
+  placing a cube (Q13: in 60-73\% of failures cubes are moved but none placed). That needs
+  centimetre-level cube pose, which a linear probe on 1,000 frames cannot resolve between
+  encoders.
+\item
+  \textbf{They are open-loop.} They score frames from expert data. The policy is scored on its own
+  state distribution, after its own errors.
+\end{enumerate}
+
+\textbf{Lesson for choosing encoders with cheap proxies:}
+
+\begin{itemize}
+\tightlist
+\item
+  Probe the quantity the task is bottlenecked on (object pose at the needed precision), with a
+  probe close to how the trunk reads tokens (attention over patches, not a flattened linear map).
+\item
+  Do not reward information the policy can compute from its own history.
+\item
+  Treat the proxy as a hypothesis until its rank correlation with closed-loop success has been
+  checked on a few encoders. Here a few hundred GPU-seconds of diagnostics would have chosen
+  the wrong encoder mode.
+\end{itemize}
+
+\subsection{Q12. Table 3 on our hardware; is Mode B still lightweight?}\label{q12.-table-3-on-our-hardware-is-mode-b-still-lightweight}
+
+NVIDIA GB10, idle GPU (\texttt{q12\_params\_latency.py}, \texttt{logs/q12\_params\_latency.log}). Latency = one
+control step as deployed: encode the new frame (Mode B: \texttt{encode\_step} with a full 22-frame
+history, i.e.~one 8-frame clip) plus one policy forward on the W = 2 window. Median of 50. Batch 1
+is one robot (paper's setting); batch 10 is our 10 evaluation envs. Precompute and storage are for
+the Cube training and test split as stored (\texttt{results/summary.md}).
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2118}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0941}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0824}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2118}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.0824}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1176}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Total params
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Trainable
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Latency, batch 1 (enc + policy)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Latency, batch 10
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Precompute: wall clock (encoder only)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Stored features
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Paper: VQ-BeT (DINOv2), H200 & 51.55M & 29.49M & 10.99 ms & - & - & - \\
+Paper: VQ-BeT (WebSSL), H200 & 334.00M & 30.34M & 21.43 ms & - & - & - \\
+R1 DINOv2 ViT-S & 52.17M & 30.12M & \textbf{7.9 ms} (4.0 + 3.9) & 58.8 ms & 7 min (2.2 ms/frame) & 35.6 GB (fp32) \\
+R2 LeVJEPA Mode A & 333.33M & 30.23M & \textbf{30.6 ms} (27.1 + 3.6) & 107.7 ms & 28 min (8.2 ms/frame) & 36.3 GB (fp16) \\
+R3 LeVJEPA Mode B & 333.33M & 30.23M & \textbf{79.6 ms} (76.1 + 3.5) & 521.7 ms & 85 min (54.3 ms/frame) & 36.3 GB (fp16) \\
+\end{longtable}}
+}
+
+Frozen encoders: DINOv2 22.06M, LeVJEPA 303.10M. Trainable: GPT trunk 26.5M, offset head 2.1M,
+code head 1.4M, VQ-VAE 0.17M. The trunk is 0.1M larger for LeVJEPA because of its 1024-wide input
+projection. Our parameter counts match the paper's to within 1-2\%. Per-run cost:
+
+{
+{\footnotesize\begin{longtable}{@{}lll@{}}
+\toprule\noalign{}
+Run & GPU-h per run & Eval of 100 episodes \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+R1 & 10.3 & 4 min \\
+R2 & 9.1 & 6.5 min \\
+R3 & 13.4 & 26 min \\
+\end{longtable}}
+}
+
+\textbf{Is ``lightweight'' still true for Mode B?} The trainable part is: Mode B trains the same 30M
+parameters as every other variant, with the same storage. The deployed system is not.
+
+\begin{itemize}
+\tightlist
+\item
+  One control step costs \textbf{80 ms} on one robot: 2.6× Mode A, 10× DINOv2. That is \textbf{12.6 Hz},
+  below the environment's 20 Hz control rate (\texttt{envs/cube/manipspace\_env.py:32}, dt = 0.05 s).
+  With the 10 eval envs it runs at 1.9 Hz.
+\item
+  The encoder dominates (96\% of the step), because every step re-encodes an 8-frame clip.
+\item
+  Precompute is 6.6× Mode A's and 12× DINOv2's.
+\item
+  The paper's claim rests on a frozen encoder used once per frame. Mode B's cost scales with the
+  clip length K, and that factor is what breaks it.
+\end{itemize}
+
+\textbf{What we would change to run at 20 Hz on a real robot:}
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Do not re-encode the clip every step.} Block-causal attention makes prefixes reusable (T3
+  passes: frame tokens equal those of the truncated clip). A sliding window, however, changes
+  every frame's tokens when the oldest frame leaves (T3': 17-137\%). Use key-value caches whose window grows
+  from an anchor instead of sliding. Run two caches restarted alternately every 8 sampled
+  frames, so one always holds 8-16 frames, the pretraining range. Each step then encodes only the
+  new frame against cached keys, about Mode A's cost (196 queries per frame). This changes the
+  tokens, so the policy would have to be retrained on the same scheme.
+\item
+  \textbf{Encode only the frames the clip uses.} With stride 3, the clip ending at t needs frames t,
+  t−3, \ldots. Running the encoder every 3rd step (6.7 Hz) and executing VQ-BeT's 5-step action chunk
+  in between (\texttt{action\_window\_size:\ 5}) keeps the 20 Hz action stream with a third of the
+  encoder calls.
+\item
+  \textbf{Engineering:} keep batch 1 without padding to 10 clips (already used for the batch-1 row;
+  the padding exists only for train/rollout bit-parity), compile the ViT or use TensorRT/FP8.
+  A datacenter GPU helps less than expected at batch 1: the paper's WebSSL row, also a ViT-L,
+  takes 21 ms on an H200 against 31 ms for our Mode A on the GB10.
+\item
+  \textbf{Or use a smaller video encoder} (ViT-S/B). Q9 found no benefit from the 300M-parameter
+  temporal encoder on Cube, so the cost buys nothing here.
+\end{enumerate}
+
+\subsection{Q13. Failure modes}\label{q13.-failure-modes}
+
+\textbf{What we watched.} For seed 1 of R1-R4, the first 12 failed episodes of the unbiased evaluation.
+The initial states are the same for every configuration (reset seeds 100000+k), so the
+comparison is paired. Videos: \texttt{results/failure\_videos/\textless{}run\textgreater{}/failure\_videos/}, named
+\texttt{ep\textless{}k\textgreater{}\_seed\textless{}s\textgreater{}\_entered\textless{}e\textgreater{}\_moved\textless{}m\textgreater{}.mp4}
+(\texttt{eval\_unbiased.py\ -\/-failure\_videos\ 12}). Every failure runs to the 300-step limit.
+
+\textbf{Categories} (one per episode, by the behaviour that ends it):
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{A. Stall at a cube:} reaches a cube, first or second, and hovers over it or nudges it in
+  place without lifting it.
+\item
+  \textbf{B. Empty-handed shuttling:} moves back and forth between a cube and the target, or between
+  the two cubes, with an empty gripper.
+\item
+  \textbf{C. Second cube fumbled at the target:} first cube placed; the second is pushed next to its
+  target but not into it.
+\item
+  \textbf{D. Second cube ignored:} first cube placed; the arm stays at the target and the second is not
+  approached.
+\item
+  \textbf{E. Too slow:} a cube is placed in the last \textasciitilde40 steps.
+\end{itemize}
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.4000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.0889}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1556}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.0889}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Configuration (seed 1)
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+A stall
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+B shuttling
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+C fumbled at target
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+D ignored
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+E slow
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+R1 DINOv2 & \textbf{8} & 0 & 1 & 3 & 0 \\
+R2 LeVJEPA Mode A & \textbf{9} & 0 & 2 & 1 & 0 \\
+R3 LeVJEPA Mode B & 3 & \textbf{5} & 3 & 0 & 1 \\
+R4 Mode B, trunk window 1 & 4 & \textbf{4} & 3 & 0 & 1 \\
+\end{longtable}}
+}
+
+Outcome counters over all evaluation episodes and seeds agree with this split. For the image
+encoders, a failure is mostly cubes moved but none placed (R1 64\%, R2 73\% of failures). Mode B has
+the largest share of failures with one cube placed (37\%).
+
+\textbf{Do the failure modes differ? Yes, by mode more than by encoder.}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Image encoders (R1, R2): the same failure.} They stall at a cube in two thirds or more of
+  failures, typically hovering a few centimetres off. R2 fails where R1 fails: episodes 3, 4, 10,
+  12 and 13 are stalls for both. This fits D3, where neither encoder localises cubes better than
+  about 9 cm. Swapping DINOv2 for LeVJEPA in image mode changes how often the policy fails, not
+  how.
+\item
+  \textbf{Mode B (R3, R4): a failure the image encoders never show.} Shuttling with an empty gripper
+  appears in 9 of 24 Mode B failures and 0 of 24 image-mode failures. It often starts after the
+  first cube is placed (R3: episodes 1, 7, 9, 10). The arm alternates between the second cube and
+  the target as if replaying the ``go to target'' phase. This is the behaviour the copycat
+  hypothesis predicts: actions are driven by recent motion in the clip rather than by whether
+  the gripper holds a cube.
+\item
+  \textbf{R4 shows the same.} With no trunk history, so the history comes from the encoder alone, R4
+  shuttles too. The behaviour comes from the encoder's temporal context, not from the trunk
+  window.
+\item
+  \textbf{Some initial states are hard for every configuration.} Episodes 3 and 4 fail in all four,
+  with a cube near the workspace edge or both cubes close to the targets.
+\end{itemize}
+
+\textbf{Caveats.} 12 episodes per configuration from one seed, labelled by one viewer from the videos.
+Counts of 3-5 differ only qualitatively. The 0 vs 9 shuttling split is the one difference large
+enough to read as real at this sample size (Fisher exact test, p ≈ 0.002).
+
+\subsection{Q14. One experiment with two more weeks}\label{q14.-one-experiment-with-two-more-weeks}
+
+\textbf{Verdict to test (Q9).} Temporal context from the encoder does not help on Cube: Mode B ≤ Mode
+A. Q11 and Q13 leave two explanations open:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{(i) Not needed.} Cube needs no history the trunk window cannot supply.
+\item
+  \textbf{(ii) Needed, but misused.} The history is useful, but behaviour cloning latches onto it as a
+  shortcut. This is the copycat pattern: lower test loss, worse rollouts, and empty-handed
+  shuttling in 9 of 24 Mode B failures against 0 of 24 for image mode.
+\end{itemize}
+
+The experiment should separate these two. A DINOv2 ViT-L run (Q10) would not: it addresses R1 vs
+R2, not R2 vs R3.
+
+\textbf{Experiment: Mode B trained with clip-history dropout, against Mode A, with enough statistical
+power.}
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Change.} For each training window, with probability 0.5, the trunk receives Mode A tokens
+  (1-frame clip) instead of Mode B tokens (8-frame clip), for all timesteps of the window. Both
+  are precomputed: 2 × 36 GB in fp16, which fits, as the 71 GB bonus features did. Rollout always
+  uses Mode B. This is the layer-subset idea from the bonus applied to time. The policy cannot
+  rely on history being present, so it has to read the current scene. History stays available
+  when it adds information.
+\item
+  \textbf{Arms.} Mode A, Mode B and Mode B + dropout, 4 seeds each. The existing 3 seeds of R2 and R3
+  are reused, plus seed 4 of each and 4 new runs.
+\item
+  \textbf{Evaluation.} 500 fixed initial states per checkpoint (SE ≈ 0.04 instead of 0.09). Seed SD is
+  mostly evaluation noise (Q9). Its training part is about 0.07 (√(0.11² − 0.09²)), so seed SD
+  falls to about 0.08. With 4 seeds per arm, a difference becomes significant at about \textbf{0.14}
+  (now 0.26) and is detected with 80\% power at about \textbf{0.19} (now 0.35).
+  Score the 12-video failure categories (Q13) for every arm. Also roll out Mode B + dropout with
+  Mode A tokens, as in B4, to see how much it actually uses the history.
+\item
+  \textbf{Cost.} About 6 × 13 GPU-h of training plus about 20 GPU-h of evaluation, ≈ 100 GPU-h. That
+  fits in two weeks of the GPU.
+\end{itemize}
+
+\textbf{Outcomes and what they would mean:}
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.4030}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2313}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3657}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Result
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Reading
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+Verdict
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+Mode B + dropout \textgreater{} Mode A by ≥ 0.15 (p \textless{} 0.05), and shuttling disappears & (ii): the history helps once the shortcut is removed & \textbf{Changes.} Temporal context helps, but plain behaviour cloning wastes it. Report the regulariser as necessary \\
+Mode B + dropout ≈ Mode A, and ≈ its own Mode-A-token rollout & (i): the policy chose to ignore the history & Stands, and becomes stronger: Cube does not need it \\
+Mode B + dropout ≈ Mode A, but its Mode-A-token rollout is much worse & It uses the history, without gain & Stands. History is used but redundant with the scene \\
+Plain Mode B \textless{} Mode A, significant at 4 seeds × 500 rollouts & The −0.16 gap was real & Stands, sharpened to ``hurts'' \\
+\end{longtable}}
+}
+
+Only the first row would change our mind. We would require it on the pre-registered metric
+(unbiased \texttt{entered} at 500 rollouts, \texttt{model\_final.pt}), not on the logged maximum.

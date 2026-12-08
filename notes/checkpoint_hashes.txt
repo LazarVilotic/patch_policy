@@ -1,0 +1,6 @@
+97865db825d8ca2b0d39e66cd12d2d41477e9304ab959116cbcddc1c0206f820  checkpoints/LeVJEPA-1.5-Large/model.safetensors
+4116cab6f850ac22791ee4c58537c4679fec399f9642564c4492d834f4b6a91f  checkpoints/LeVJEPA-1.5-Large/config.json
+5c26d2597ffddc51840129f49011e1f9567bcf68119b897725c2b28e36df2b1f  checkpoints/LeVJEPA-1.5-Large/README.md
+3c8756c0afd578610c9ce7e4874e3cd8326b8a69a4767ad4ff82f0210a9e5df6  checkpoints/LeVJEPA-1.5-Large/configuration_levjepa.py
+11ad7efa24975ee4b0c3c3a38ed18737f0658a5f75a0a96787b576a78a023361  checkpoints/LeVJEPA-1.5-Large/.gitattributes
+764b1f208732e42889d717e2427295d1efd2f6e6c2b59a321671703572390efc  checkpoints/LeVJEPA-1.5-Large/modeling_levjepa.py

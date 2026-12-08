@@ -1,0 +1,20 @@
+run: outputs/R1_dinov2_s1  checkpoint: snapshot.pt  seed 1
+codebook: 2 residual groups x 16 codes; 495 training episodes, 73,278 windows
+73,773 unique chunks -> the last VQ mini-batch had 45 chunks: that is all the logged n_different_codes was computed on
+
+all training chunks (weighted as in the training loss): 146,556 chunks
+  group 0: 1/16 codes used, perplexity 1.00, most frequent code 100.0%
+           counts [146556, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  group 1: 1/16 codes used, perplexity 1.00, most frequent code 100.0%
+           counts [146556, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  combinations: 1/256 used, perplexity 1.00
+
+unique training chunks (what the VQ-VAE was fit on): 73,773 chunks
+  group 0: 1/16 codes used, perplexity 1.00, most frequent code 100.0%
+           counts [73773, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  group 1: 1/16 codes used, perplexity 1.00, most frequent code 100.0%
+           counts [73773, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  combinations: 1/256 used, perplexity 1.00
+
+reconstruction from codes only: MAE 0.3248 vs 0.3218 for always predicting the mean chunk (ratio 1.01; 1.0 = codes carry no information)
+verdict (heuristic: every group perplexity >= 4): SUSPECT (few codes in use)

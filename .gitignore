@@ -14,3 +14,6 @@ outputs
 checkpoints
 wandb
 .venv/
+
+# Take-home deliverables: logs of every run, evaluation, test and benchmark (the *.log rule above would hide them)
+!logs/*.log

@@ -1,0 +1,24 @@
+402 episodes are in the training split of seeds 1,2,3; using 100
+  10/100 episodes
+  20/100 episodes
+  30/100 episodes
+  40/100 episodes
+  50/100 episodes
+  60/100 episodes
+  70/100 episodes
+  80/100 episodes
+  90/100 episodes
+  100/100 episodes
+mode A: 196,000 tokens; std per dim mean 0.170 (min 0.096, max 1.905); |mean| 28.99 -> ~/lazar_zadatak/checkpoints/levjepa_token_stats/levjepa_modeA_stats.pt
+402 episodes are in the training split of seeds 1,2,3; using 100
+  10/100 episodes
+  20/100 episodes
+  30/100 episodes
+  40/100 episodes
+  50/100 episodes
+  60/100 episodes
+  70/100 episodes
+  80/100 episodes
+  90/100 episodes
+  100/100 episodes
+mode B: 196,000 tokens; std per dim mean 0.245 (min 0.137, max 1.499); |mean| 28.25 -> ~/lazar_zadatak/checkpoints/levjepa_token_stats/levjepa_modeB_stats.pt

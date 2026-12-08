@@ -1,0 +1,140 @@
+All runs: \texttt{train\_cube\_1gpu\_forced}, 40 epochs. Unbiased = \texttt{model\_final.pt} on reset seeds 100000-100099 (± one SE over the 100 episodes). Logged = max over in-training evaluations. Full table with all columns: \texttt{results.csv} (repository root).
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.3553}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.1447}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0526}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0658}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.1184}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0658}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0526}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0658}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 16\tabcolsep) * \real{0.0789}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Run
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+unbiased ± SE
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+both cubes
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+logged max
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+final in-training eval
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+GPU-h
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+peak GPU GiB
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+peak host GiB
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+features GB
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{R1\_dinov2\_s1} & 1.10 ± 0.09 & 0.47 & 1.49 & 1.18 & 10.19 & 12.7 & 60.2 & 35.6 \\
+\texttt{R1\_dinov2\_s2} & 1.29 ± 0.09 & 0.57 & 1.51 & 1.43 & 10.19 & 12.8 & 60.4 & 35.6 \\
+\texttt{R1\_dinov2\_s3} & 1.30 ± 0.09 & 0.59 & 1.56 & 1.24 & 10.57 & 12.7 & 60.4 & 35.6 \\
+\texttt{R2\_levjepa\_modeA\_s1} & 1.05 ± 0.09 & 0.46 & 1.36 & 1.19 & 8.76 & 11.0 & 61.2 & 36.3 \\
+\texttt{R2\_levjepa\_modeA\_s2} & 1.16 ± 0.09 & 0.53 & 1.1 & 1.09 & 9.31 & 11.0 & 61.4 & 36.3 \\
+\texttt{R2\_levjepa\_modeA\_s3} & 1.12 ± 0.09 & 0.48 & 1.21 & 1.21 & 9.22 & 11.0 & 61.2 & 36.3 \\
+\texttt{R3\_levjepa\_modeB\_s1} & 0.86 ± 0.09 & 0.32 & 0.93 & 0.81 & 13.3 & 11.3 & 61.3 & 36.3 \\
+\texttt{R3\_levjepa\_modeB\_s2} & 1.13 ± 0.09 & 0.43 & 1.13 & 0.95 & 13.53 & 11.3 & 61.3 & 36.3 \\
+\texttt{R3\_levjepa\_modeB\_s3} & 0.87 ± 0.09 & 0.32 & 0.91 & 0.78 & 13.44 & 11.3 & 61.5 & 36.3 \\
+\texttt{R4\_levjepa\_modeB\_w1\_s1} & 1.00 ± 0.09 & 0.43 & 1.09 & 1.09 & 10.23 & 6.6 & 61.5 & 36.3 \\
+\texttt{A\_dinov2\_actscale1\_s1} & 1.01 ± 0.09 & 0.37 & 1.19 & 0.9 & 10.6 & 12.7 & 36.3 & 35.6 \\
+\texttt{B3b\_dinolayers\_mean\_s1} & 1.45 ± 0.09 & 0.69 & 1.58 & 1.32 & 10.4 & 12.9 & 69.3 & 71.2 \\
+\texttt{B3b\_dinolayers\_mean\_s2} & 1.49 ± 0.08 & 0.70 & 1.6 & 1.45 & 10.42 & 13.0 & 70.3 & 71.2 \\
+\texttt{B3c\_dinolayers\_p05\_s1} & 1.58 ± 0.07 & 0.73 & 1.72 & 1.58 & 10.42 & 12.9 & 69.7 & 71.2 \\
+\texttt{B3c\_dinolayers\_p05\_s2} & 1.35 ± 0.09 & 0.62 & 1.72 & 1.65 & 10.46 & 13.0 & 69.8 & 71.2 \\
+\texttt{discarded\_R2\_levjepa\_modeA\_s1\_fp32} & 1.13 ± 0.09 & 0.46 & 1.23 & 1.16 & 9.57 & 11.3 & 61.3 & 36.3 \\
+\end{longtable}}
+}
+
+\texttt{discarded\_R3\_levjepa\_modeB\_s1\_fp32} was stopped after 4.4 h (fp32 encoder too slow) and has no result.
+
+\subsection{Learning curves (in-training evaluations, entered at epochs 5, 10, \ldots, 40)}\label{learning-curves-in-training-evaluations-entered-at-epochs-5-10-40}
+
+{
+{\footnotesize\begin{longtable}{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.4219}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.5781}}@{}}
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+Run
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+curve
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{R1\_dinov2\_s1} & 0.78 1.01 1.09 1.13 1.27 1.49 1.15 1.47 \\
+\texttt{R1\_dinov2\_s2} & 0.75 1.27 1.06 1.39 1.45 1.51 1.21 1.25 \\
+\texttt{R1\_dinov2\_s3} & 0.44 0.90 1.34 1.22 1.37 1.56 1.45 1.22 \\
+\texttt{R2\_levjepa\_modeA\_s1} & 0.77 0.81 1.17 1.11 1.20 1.36 1.20 1.11 \\
+\texttt{R2\_levjepa\_modeA\_s2} & 0.34 0.79 1.02 1.03 1.08 1.10 1.09 1.00 \\
+\texttt{R2\_levjepa\_modeA\_s3} & 0.27 0.88 0.93 0.96 0.99 1.06 1.19 1.12 \\
+\texttt{R3\_levjepa\_modeB\_s1} & 0.43 0.65 0.82 0.93 0.87 0.80 0.84 0.77 \\
+\texttt{R3\_levjepa\_modeB\_s2} & 0.37 0.86 0.58 0.74 1.04 0.89 1.06 1.13 \\
+\texttt{R3\_levjepa\_modeB\_s3} & 0.44 0.45 0.73 0.85 0.82 0.91 0.65 0.73 \\
+\texttt{R4\_levjepa\_modeB\_w1\_s1} & 0.33 0.56 0.63 1.00 0.86 0.85 0.95 1.01 \\
+\texttt{A\_dinov2\_actscale1\_s1} & 0.13 0.29 0.73 0.95 1.03 1.05 0.83 1.19 \\
+\texttt{B3b\_dinolayers\_mean\_s1} & 1.26 1.40 1.52 1.55 1.45 1.52 1.46 1.58 \\
+\texttt{B3b\_dinolayers\_mean\_s2} & 0.89 1.15 1.50 1.50 1.51 1.55 1.60 1.55 \\
+\texttt{B3c\_dinolayers\_p05\_s1} & 0.84 1.39 1.48 1.69 1.71 1.48 1.72 1.62 \\
+\texttt{B3c\_dinolayers\_p05\_s2} & 1.00 1.34 1.41 1.72 1.63 1.47 1.53 1.51 \\
+\texttt{discarded\_R2\_levjepa\_modeA\_s1\_fp32} & 0.45 1.16 1.12 0.91 1.01 0.89 1.15 1.23 \\
+\end{longtable}}
+}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/learning_curves.png}
+\caption{Part 3 learning curves: one line per seed (in-training evaluations); squares at 41.5 are the unbiased evaluation of \texttt{model\_final.pt} ($\pm$ SE).}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/learning_curves_bonus.png}
+\caption{Bonus learning curves, one line per seed: (a) last layer only (R1 s1, s2), (b) 4-layer mean, (c) random layer subsets; squares as in Figure E.1.}
+\end{figure}
+
+\subsection{Re-evaluations (evaluation noise)}\label{re-evaluations-evaluation-noise}
+
+For the failure videos (Q13) seven checkpoints were evaluated a second time with the same script, the same 100 initial states and the same checkpoint (\texttt{eval\_unbiased.py\ -\/-failure\_videos\ 12}, \texttt{logs/queue\_failures.log}). The scores moved although nothing changed: GPU floating-point nondeterminism, amplified by contact-rich dynamics (15 of 100 episodes changed outcome for R1 s1). The report keeps the first, pre-registered number.
+
+{
+{\footnotesize\begin{longtable}{@{}llll@{}}
+\toprule\noalign{}
+Run & first evaluation & re-evaluation & difference \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\texttt{R1\_dinov2\_s1} & 1.10 & 1.14 & +0.04 \\
+\texttt{B3b\_dinolayers\_mean\_s1} & 1.45 & 1.51 & +0.06 \\
+\texttt{B3c\_dinolayers\_p05\_s1} & 1.58 & 1.54 & -0.04 \\
+\texttt{A\_dinov2\_actscale1\_s1} & 1.01 & 0.99 & -0.02 \\
+\texttt{R2\_levjepa\_modeA\_s1} & 1.05 & 1.04 & -0.01 \\
+\texttt{R4\_levjepa\_modeB\_w1\_s1} & 1.00 & 0.96 & -0.04 \\
+\texttt{R3\_levjepa\_modeB\_s1} & 0.86 & 0.96 & +0.10 \\
+\end{longtable}}
+}
+
+SD of the difference: 0.054 (mean +0.013).
+
+\subsection{Failure contact sheets (Q13)}\label{failure-contact-sheets-q13}
+
+8 frames per episode, first 12 failures of seed 1, same initial states (reset seeds 100000+k) for every configuration. All seven sheets are in \texttt{results/failure\_sheets/}, the videos in \texttt{results/failure\_videos/}.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/failures_R1_s1.png}
+\caption{R1 DINOv2, seed 1: first 12 failed episodes.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figures/failures_R3_s1.png}
+\caption{R3 LeVJEPA Mode B, seed 1: first 12 failed episodes.}
+\end{figure}

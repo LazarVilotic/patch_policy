@@ -9,7 +9,7 @@
 # Stops at the first problem (failed pull, wrong commit, a run without model_final.pt).
 set -u
 L=~/lazar_zadatak; R=$L/patch_policy; OUT=$R/outputs
-NEED=__BONUS_COMMIT__          # the pushed commit with the bonus code
+NEED=311ca04         # the pushed commit with the bonus code
 RUN_ABLATION=1                 # 0 = skip the act_scale ablation
 log() { echo "queue_bonus: $* ($(date))"; }
 

@@ -1,0 +1,429 @@
+=== start Tue Nov 24 09:41:38 AM CET 2026
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+[2026-11-24 09:41:39,911][__main__][INFO] - Mixed precision: no
+[2026-11-24 09:41:39,912][__main__][INFO] - rank: 0
+[2026-11-24 09:41:39,912][__main__][INFO] - device: cuda
+env_vars:
+  save_path: .
+  wandb_entity: null
+  dataset_root: ~/lazar_zadatak/data
+  datasets:
+    pusht: ${env_vars.dataset_root}/pusht_dataset
+    libero: ${env_vars.dataset_root}/libero_dataset
+    block_push: ${env_vars.dataset_root}/block_push_dataset
+    cube: ${env_vars.dataset_root}/cube_dataset
+encoder:
+  _target_: models.encoder.dino.DinoV2Encoder
+  name: dinov2_vits14
+  feature_key: x_norm_patchtokens
+  output_dim: 384
+  n_patches: 256
+seed: 42
+window_size: 5
+goal_window_size: 5
+eval_window_size: 5
+num_workers: 0
+batch_size: 8
+epochs: 6
+eval_freq: 1
+eval_on_env_freq: 3
+num_env_evals: 20
+num_envs: 10
+num_final_evals: 20
+action_window_size: 5
+precompute_embeddings: true
+goal_dim: 0
+wandb:
+  project: patch_policy
+  entity: ${env_vars.wandb_entity}
+train_fraction: 0.9
+device: cuda
+optim:
+  lr: 5.5e-05
+  weight_decay: 0.0002
+  betas:
+  - 0.9
+  - 0.999
+env:
+  gym:
+    _target_: envs.pusht.PushWrapper
+    id: pusht
+    env:
+      _target_: envs.pusht.PushTKeypointsEnv
+  obs_dim: 20
+  act_dim: 2
+  goal_dim: ${goal_dim}
+  views: 1
+dataset:
+  _target_: datasets.pusht.PushTDataset
+  data_directory: ${env_vars.datasets.pusht}
+data:
+  window_size: ${window_size}
+  action_window_size: ${action_window_size}
+  vqbet_get_future_action_chunk: false
+  goal_conditional: future
+  future_seq_len: ${goal_window_size}
+  min_future_sep: ${action_window_size}
+save_ckpt: true
+save_path: ${env_vars.save_path}/outputs/${env.gym.id}/${now:%Y-%m-%d}/${now:%H-%M-%S}
+load_path: null
+model:
+  _target_: models.vq_behavior_transformer.bet.BehaviorTransformer
+  obs_dim: ${encoder.output_dim}
+  act_dim: ${env.act_dim}
+  goal_dim: ${env.goal_dim}
+  vqvae_latent_dim: 512
+  vqvae_n_embed: 16
+  vqvae_groups: 2
+  views: ${env.views}
+  n_patches: ${encoder.n_patches}
+  vqvae_fit_steps: null
+  vqvae_iters: 1000
+  n_layer: 8
+  n_head: 8
+  n_embd: 512
+  vqvae_batch_size: 1024
+  act_scale: 500
+  obs_window_size: ${window_size}
+  act_window_size: ${action_window_size}
+  offset_loss_multiplier: 10
+effective_batch_size: 8
+gpu_batch_size: 8
+
+[2026-11-24 09:41:40,035][__main__][INFO] - Run folder (save_path)=~/lazar_zadatak/patch_policy/outputs/pusht/2026-11-24/09-41-39
+wandb: Tracking run with wandb version 0.31.2
+wandb: W&B syncing is set to `offline` in this directory. Run `wandb online` or set WANDB_MODE=online to enable cloud syncing.
+wandb: Run data is saved locally in ~/lazar_zadatak/patch_policy/outputs/pusht/2026-11-24/09-41-39/wandb/offline-run-20261124_094140-itsmytwr
+wandb: View this run in the terminal with `wandb leet`
+Saving to ~/lazar_zadatak/patch_policy/outputs/pusht/2026-11-24/09-41-39
+Encoder feature_key: x_norm_patchtokens
+Using cache found in ~/.cache/torch/hub/facebookresearch_dinov2_b48308a
+~/.cache/torch/hub/facebookresearch_dinov2_b48308a/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+~/.cache/torch/hub/facebookresearch_dinov2_b48308a/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+~/.cache/torch/hub/facebookresearch_dinov2_b48308a/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[2026-11-24 09:41:41,261][dinov2][INFO] - using MLP layer as FFN
+~/lazar_zadatak/patch_policy/models/vq_behavior_transformer/vector_quantize_pytorch/vector_quantize_pytorch.py:436: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+~/lazar_zadatak/patch_policy/models/vq_behavior_transformer/vector_quantize_pytorch/vector_quantize_pytorch.py:619: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+number of parameters: 26.86M
+
+============================================================
+MODEL PARAMETER COUNTS
+============================================================
+
+Encoder:
+  Total parameters:         22.06M (22,056,576)
+  Trainable parameters:          0 (0)
+
+Policy Model (cbet_model):
+  Total parameters:         30.01M (30,012,778)
+  Trainable parameters:     30.01M (30,012,778)
+
+Combined (Encoder + Policy):
+  Total parameters:         52.07M (52,069,354)
+  Trainable parameters:     30.01M (30,012,778)
+Saving to ~/lazar_zadatak/patch_policy/outputs/pusht/2026-11-24/09-41-39
+########## Embedding dataset on single device
+########## Embedding dataset on single device, save device: cpu
+  0%|          | 0/185 [00:00<?, ?it/s]  1%|          | 1/185 [00:00<01:40,  1.83it/s]  1%|          | 2/185 [00:01<01:45,  1.74it/s]  2%|▏         | 3/185 [00:01<01:37,  1.86it/s]  2%|▏         | 4/185 [00:02<01:35,  1.90it/s]  3%|▎         | 5/185 [00:02<01:27,  2.05it/s]  3%|▎         | 6/185 [00:03<01:32,  1.93it/s]  4%|▍         | 7/185 [00:03<01:46,  1.67it/s]  4%|▍         | 8/185 [00:04<01:43,  1.72it/s]  5%|▍         | 9/185 [00:05<01:54,  1.53it/s]  5%|▌         | 10/185 [00:05<01:50,  1.58it/s]  6%|▌         | 11/185 [00:06<01:43,  1.68it/s]  6%|▋         | 12/185 [00:06<01:43,  1.66it/s]  7%|▋         | 13/185 [00:07<01:32,  1.86it/s]  8%|▊         | 14/185 [00:08<01:41,  1.68it/s]  8%|▊         | 15/185 [00:08<01:38,  1.72it/s]  9%|▊         | 16/185 [00:09<01:49,  1.54it/s]  9%|▉         | 17/185 [00:10<01:54,  1.47it/s] 10%|▉         | 18/185 [00:10<01:45,  1.58it/s] 10%|█         | 19/185 [00:11<01:38,  1.69it/s] 11%|█         | 20/185 [00:11<01:41,  1.62it/s] 11%|█▏        | 21/185 [00:12<01:52,  1.46it/s] 12%|█▏        | 22/185 [00:13<01:40,  1.61it/s] 12%|█▏        | 23/185 [00:13<01:38,  1.64it/s] 13%|█▎        | 24/185 [00:14<01:30,  1.77it/s] 14%|█▎        | 25/185 [00:14<01:33,  1.71it/s] 14%|█▍        | 26/185 [00:15<01:24,  1.89it/s] 15%|█▍        | 27/185 [00:15<01:26,  1.82it/s] 15%|█▌        | 28/185 [00:16<01:28,  1.78it/s] 16%|█▌        | 29/185 [00:17<01:41,  1.54it/s] 16%|█▌        | 30/185 [00:18<02:19,  1.11it/s] 17%|█▋        | 31/185 [00:19<02:10,  1.18it/s] 17%|█▋        | 32/185 [00:20<02:07,  1.20it/s] 18%|█▊        | 33/185 [00:21<01:59,  1.27it/s] 18%|█▊        | 34/185 [00:21<01:58,  1.27it/s] 19%|█▉        | 35/185 [00:22<01:48,  1.38it/s] 19%|█▉        | 36/185 [00:23<01:50,  1.35it/s] 20%|██        | 37/185 [00:23<01:52,  1.32it/s] 21%|██        | 38/185 [00:24<01:50,  1.33it/s] 21%|██        | 39/185 [00:25<01:56,  1.25it/s] 22%|██▏       | 40/185 [00:26<01:53,  1.28it/s] 22%|██▏       | 41/185 [00:27<01:53,  1.27it/s] 23%|██▎       | 42/185 [00:27<01:39,  1.43it/s] 23%|██▎       | 43/185 [00:28<01:27,  1.63it/s] 24%|██▍       | 44/185 [00:28<01:23,  1.69it/s] 24%|██▍       | 45/185 [00:29<01:34,  1.48it/s] 25%|██▍       | 46/185 [00:29<01:21,  1.70it/s] 25%|██▌       | 47/185 [00:30<01:32,  1.50it/s] 26%|██▌       | 48/185 [00:31<01:26,  1.58it/s] 26%|██▋       | 49/185 [00:31<01:24,  1.60it/s] 27%|██▋       | 50/185 [00:32<01:27,  1.54it/s] 28%|██▊       | 51/185 [00:33<01:32,  1.45it/s] 28%|██▊       | 52/185 [00:33<01:30,  1.47it/s] 29%|██▊       | 53/185 [00:34<01:26,  1.53it/s] 29%|██▉       | 54/185 [00:35<01:22,  1.59it/s] 30%|██▉       | 55/185 [00:35<01:18,  1.67it/s] 30%|███       | 56/185 [00:36<01:07,  1.91it/s] 31%|███       | 57/185 [00:36<00:56,  2.27it/s] 31%|███▏      | 58/185 [00:36<01:00,  2.09it/s] 32%|███▏      | 59/185 [00:37<01:02,  2.02it/s] 32%|███▏      | 60/185 [00:37<01:04,  1.93it/s] 33%|███▎      | 61/185 [00:38<01:13,  1.70it/s] 34%|███▎      | 62/185 [00:39<01:22,  1.49it/s] 34%|███▍      | 63/185 [00:40<01:18,  1.55it/s] 35%|███▍      | 64/185 [00:40<01:09,  1.74it/s] 35%|███▌      | 65/185 [00:41<01:21,  1.46it/s] 36%|███▌      | 66/185 [00:42<01:18,  1.51it/s] 36%|███▌      | 67/185 [00:42<01:09,  1.69it/s] 37%|███▋      | 68/185 [00:42<01:03,  1.85it/s] 37%|███▋      | 69/185 [00:43<01:08,  1.70it/s] 38%|███▊      | 70/185 [00:44<01:09,  1.65it/s] 38%|███▊      | 71/185 [00:44<01:11,  1.60it/s] 39%|███▉      | 72/185 [00:45<01:15,  1.50it/s] 39%|███▉      | 73/185 [00:46<01:18,  1.43it/s] 40%|████      | 74/185 [00:47<01:17,  1.43it/s] 41%|████      | 75/185 [00:48<01:26,  1.27it/s] 41%|████      | 76/185 [00:48<01:20,  1.36it/s] 42%|████▏     | 77/185 [00:49<01:16,  1.41it/s] 42%|████▏     | 78/185 [00:49<01:05,  1.63it/s] 43%|████▎     | 79/185 [00:50<01:04,  1.64it/s] 43%|████▎     | 80/185 [00:51<01:11,  1.47it/s] 44%|████▍     | 81/185 [00:52<01:12,  1.44it/s] 44%|████▍     | 82/185 [00:52<01:17,  1.33it/s] 45%|████▍     | 83/185 [00:53<01:24,  1.20it/s] 45%|████▌     | 84/185 [00:54<01:23,  1.22it/s] 46%|████▌     | 85/185 [00:55<01:16,  1.31it/s] 46%|████▋     | 86/185 [00:56<01:13,  1.35it/s] 47%|████▋     | 87/185 [00:56<01:03,  1.54it/s] 48%|████▊     | 88/185 [00:57<01:12,  1.34it/s] 48%|████▊     | 89/185 [00:58<01:15,  1.26it/s] 49%|████▊     | 90/185 [00:58<01:03,  1.49it/s] 49%|████▉     | 91/185 [00:59<00:58,  1.61it/s] 50%|████▉     | 92/185 [00:59<00:55,  1.69it/s] 50%|█████     | 93/185 [01:00<00:51,  1.79it/s] 51%|█████     | 94/185 [01:00<00:48,  1.87it/s] 51%|█████▏    | 95/185 [01:01<00:47,  1.88it/s] 52%|█████▏    | 96/185 [01:01<00:51,  1.74it/s] 52%|█████▏    | 97/185 [01:02<00:52,  1.68it/s] 53%|█████▎    | 98/185 [01:03<00:50,  1.73it/s] 54%|█████▎    | 99/185 [01:03<00:51,  1.66it/s] 54%|█████▍    | 100/185 [01:04<00:49,  1.71it/s] 55%|█████▍    | 101/185 [01:05<00:54,  1.55it/s] 55%|█████▌    | 102/185 [01:05<00:55,  1.51it/s] 56%|█████▌    | 103/185 [01:06<00:53,  1.52it/s] 56%|█████▌    | 104/185 [01:07<00:56,  1.43it/s] 57%|█████▋    | 105/185 [01:07<00:48,  1.64it/s] 57%|█████▋    | 106/185 [01:08<00:49,  1.60it/s] 58%|█████▊    | 107/185 [01:08<00:47,  1.64it/s] 58%|█████▊    | 108/185 [01:09<00:49,  1.55it/s] 59%|█████▉    | 109/185 [01:10<00:45,  1.65it/s] 59%|█████▉    | 110/185 [01:10<00:46,  1.61it/s] 60%|██████    | 111/185 [01:11<00:44,  1.65it/s] 61%|██████    | 112/185 [01:12<00:48,  1.52it/s] 61%|██████    | 113/185 [01:12<00:50,  1.43it/s] 62%|██████▏   | 114/185 [01:13<00:49,  1.45it/s] 62%|██████▏   | 115/185 [01:14<00:48,  1.43it/s] 63%|██████▎   | 116/185 [01:14<00:45,  1.51it/s] 63%|██████▎   | 117/185 [01:15<00:39,  1.71it/s] 64%|██████▍   | 118/185 [01:15<00:35,  1.89it/s] 64%|██████▍   | 119/185 [01:16<00:36,  1.82it/s] 65%|██████▍   | 120/185 [01:16<00:38,  1.70it/s] 65%|██████▌   | 121/185 [01:17<00:37,  1.72it/s] 66%|██████▌   | 122/185 [01:18<00:39,  1.61it/s] 66%|██████▋   | 123/185 [01:18<00:39,  1.58it/s] 67%|██████▋   | 124/185 [01:19<00:35,  1.71it/s] 68%|██████▊   | 125/185 [01:20<00:41,  1.45it/s] 68%|██████▊   | 126/185 [01:20<00:34,  1.71it/s] 69%|██████▊   | 127/185 [01:21<00:35,  1.65it/s] 69%|██████▉   | 128/185 [01:21<00:34,  1.64it/s] 70%|██████▉   | 129/185 [01:22<00:32,  1.72it/s] 70%|███████   | 130/185 [01:22<00:31,  1.75it/s] 71%|███████   | 131/185 [01:23<00:32,  1.68it/s] 71%|███████▏  | 132/185 [01:24<00:33,  1.59it/s] 72%|███████▏  | 133/185 [01:25<00:36,  1.43it/s] 72%|███████▏  | 134/185 [01:25<00:32,  1.56it/s] 73%|███████▎  | 135/185 [01:26<00:30,  1.63it/s] 74%|███████▎  | 136/185 [01:26<00:28,  1.70it/s] 74%|███████▍  | 137/185 [01:27<00:24,  1.93it/s] 75%|███████▍  | 138/185 [01:27<00:23,  1.98it/s] 75%|███████▌  | 139/185 [01:28<00:27,  1.68it/s] 76%|███████▌  | 140/185 [01:28<00:26,  1.71it/s] 76%|███████▌  | 141/185 [01:29<00:27,  1.58it/s] 77%|███████▋  | 142/185 [01:30<00:26,  1.65it/s] 77%|███████▋  | 143/185 [01:30<00:25,  1.63it/s] 78%|███████▊  | 144/185 [01:31<00:27,  1.49it/s] 78%|███████▊  | 145/185 [01:32<00:25,  1.57it/s] 79%|███████▉  | 146/185 [01:32<00:25,  1.52it/s] 79%|███████▉  | 147/185 [01:33<00:22,  1.71it/s] 80%|████████  | 148/185 [01:33<00:19,  1.92it/s] 81%|████████  | 149/185 [01:34<00:18,  1.95it/s] 81%|████████  | 150/185 [01:34<00:18,  1.92it/s] 82%|████████▏ | 151/185 [01:35<00:19,  1.75it/s] 82%|████████▏ | 152/185 [01:36<00:18,  1.79it/s] 83%|████████▎ | 153/185 [01:36<00:16,  1.93it/s] 83%|████████▎ | 154/185 [01:36<00:15,  2.01it/s] 84%|████████▍ | 155/185 [01:37<00:16,  1.83it/s] 84%|████████▍ | 156/185 [01:38<00:19,  1.50it/s] 85%|████████▍ | 157/185 [01:38<00:16,  1.65it/s] 85%|████████▌ | 158/185 [01:39<00:16,  1.65it/s] 86%|████████▌ | 159/185 [01:40<00:17,  1.48it/s] 86%|████████▋ | 160/185 [01:41<00:18,  1.35it/s] 87%|████████▋ | 161/185 [01:42<00:19,  1.22it/s] 88%|████████▊ | 162/185 [01:42<00:17,  1.32it/s] 88%|████████▊ | 163/185 [01:43<00:15,  1.44it/s] 89%|████████▊ | 164/185 [01:43<00:13,  1.57it/s] 89%|████████▉ | 165/185 [01:44<00:10,  1.91it/s] 90%|████████▉ | 166/185 [01:44<00:10,  1.74it/s] 90%|█████████ | 167/185 [01:45<00:08,  2.03it/s] 91%|█████████ | 168/185 [01:45<00:07,  2.16it/s] 91%|█████████▏| 169/185 [01:46<00:07,  2.26it/s] 92%|█████████▏| 170/185 [01:46<00:07,  1.89it/s] 92%|█████████▏| 171/185 [01:47<00:07,  1.84it/s] 93%|█████████▎| 172/185 [01:48<00:08,  1.55it/s] 94%|█████████▎| 173/185 [01:48<00:07,  1.58it/s] 94%|█████████▍| 174/185 [01:49<00:06,  1.58it/s] 95%|█████████▍| 175/185 [01:49<00:06,  1.64it/s] 95%|█████████▌| 176/185 [01:50<00:05,  1.63it/s] 96%|█████████▌| 177/185 [01:51<00:05,  1.48it/s] 96%|█████████▌| 178/185 [01:52<00:04,  1.54it/s] 97%|█████████▋| 179/185 [01:52<00:03,  1.68it/s] 97%|█████████▋| 180/185 [01:53<00:02,  1.75it/s] 98%|█████████▊| 181/185 [01:53<00:02,  1.75it/s] 98%|█████████▊| 182/185 [01:54<00:01,  1.88it/s] 99%|█████████▉| 183/185 [01:54<00:01,  1.88it/s] 99%|█████████▉| 184/185 [01:55<00:00,  1.77it/s]100%|██████████| 185/185 [01:55<00:00,  1.81it/s]100%|██████████| 185/185 [01:55<00:00,  1.60it/s]
+########## Embedding dataset on single device
+########## Embedding dataset on single device, save device: cpu
+  0%|          | 0/21 [00:00<?, ?it/s]  5%|▍         | 1/21 [00:00<00:04,  4.41it/s] 10%|▉         | 2/21 [00:00<00:09,  1.96it/s] 14%|█▍        | 3/21 [00:01<00:11,  1.60it/s] 19%|█▉        | 4/21 [00:02<00:09,  1.73it/s] 24%|██▍       | 5/21 [00:02<00:09,  1.60it/s] 29%|██▊       | 6/21 [00:03<00:09,  1.64it/s] 33%|███▎      | 7/21 [00:04<00:08,  1.68it/s] 38%|███▊      | 8/21 [00:04<00:07,  1.80it/s] 43%|████▎     | 9/21 [00:05<00:06,  1.75it/s] 48%|████▊     | 10/21 [00:05<00:05,  1.89it/s] 52%|█████▏    | 11/21 [00:06<00:05,  1.96it/s] 57%|█████▋    | 12/21 [00:06<00:04,  1.98it/s] 62%|██████▏   | 13/21 [00:07<00:04,  1.71it/s] 67%|██████▋   | 14/21 [00:07<00:03,  1.77it/s] 71%|███████▏  | 15/21 [00:08<00:04,  1.47it/s] 76%|███████▌  | 16/21 [00:09<00:03,  1.55it/s] 81%|████████  | 17/21 [00:09<00:02,  1.64it/s] 86%|████████▌ | 18/21 [00:10<00:01,  1.76it/s] 90%|█████████ | 19/21 [00:10<00:01,  1.72it/s] 95%|█████████▌| 20/21 [00:11<00:00,  1.77it/s]100%|██████████| 21/21 [00:12<00:00,  1.65it/s]100%|██████████| 21/21 [00:12<00:00,  1.73it/s]
+[2026-11-24 09:43:50,911][__main__][INFO] - dataloader batch size: 8
+cbet_model type <class 'models.vq_behavior_transformer.bet.BehaviorTransformer'>
+  0%|          | 0/6 [00:00<?, ?it/s]Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+Gym has been unmaintained since 2022 and does not support NumPy 2.0 amongst other critical functionality.
+Please upgrade to Gymnasium, the maintained drop-in replacement of Gym, or contact the authors of your software and request that they upgrade.
+See the migration guide at https://gymnasium.farama.org/introduction/migration_guide/ for additional information.
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:64: PyparsingDeprecationWarning: 'oneOf' deprecated - use 'one_of'
+  prop = Group((name + Suppress("=") + comma_separated(value)) | oneOf(_CONSTANTS))
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:85: PyparsingDeprecationWarning: 'parseString' deprecated - use 'parse_string'
+  parse = parser.parseString(pattern)
+~/lazar_zadatak/.env/lib/python3.12/site-packages/matplotlib/_fontconfig_pattern.py:89: PyparsingDeprecationWarning: 'resetCache' deprecated - use 'reset_cache'
+  parser.resetCache()
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+~/lazar_zadatak/patch_policy/envs/pusht.py:758: MatplotlibDeprecationWarning: The get_cmap function was deprecated in Matplotlib 3.7 and will be removed in 3.11. Use ``matplotlib.colormaps[name]`` or ``matplotlib.colormaps.get_cmap()`` or ``pyplot.get_cmap()`` instead.
+  cmap = cm.get_cmap("tab10")
+Test loss: 0.0
+
+  0%|          | 0/2892 [00:00<?, ?it/s][A
+  0%|          | 1/2892 [00:00<46:18,  1.04it/s][A
+  0%|          | 2/2892 [00:01<39:45,  1.21it/s][A
+  0%|          | 3/2892 [00:02<37:36,  1.28it/s][A
+  0%|          | 4/2892 [00:03<36:38,  1.31it/s][A
+  0%|          | 5/2892 [00:03<36:07,  1.33it/s][A
+  0%|          | 6/2892 [00:04<35:50,  1.34it/s][A
+  0%|          | 7/2892 [00:05<35:36,  1.35it/s][A
+  0%|          | 8/2892 [00:06<35:24,  1.36it/s][A
+  0%|          | 9/2892 [00:06<35:21,  1.36it/s][A
+  0%|          | 10/2892 [00:07<35:17,  1.36it/s][A
+  0%|          | 11/2892 [00:08<35:16,  1.36it/s][A
+  0%|          | 12/2892 [00:09<35:15,  1.36it/s][A
+  0%|          | 13/2892 [00:09<35:17,  1.36it/s][A
+  0%|          | 14/2892 [00:10<35:10,  1.36it/s][A
+  1%|          | 15/2892 [00:11<35:04,  1.37it/s][A
+  1%|          | 16/2892 [00:11<35:02,  1.37it/s][A
+  1%|          | 17/2892 [00:12<35:03,  1.37it/s][A
+  1%|          | 18/2892 [00:13<35:02,  1.37it/s][A
+  1%|          | 19/2892 [00:14<34:58,  1.37it/s][A
+  1%|          | 20/2892 [00:14<35:01,  1.37it/s][A
+  1%|          | 21/2892 [00:15<34:56,  1.37it/s][A
+  1%|          | 22/2892 [00:16<34:52,  1.37it/s][A
+  1%|          | 23/2892 [00:17<34:52,  1.37it/s][A
+  1%|          | 24/2892 [00:17<34:54,  1.37it/s][A
+  1%|          | 25/2892 [00:18<34:55,  1.37it/s][A
+  1%|          | 26/2892 [00:19<34:54,  1.37it/s][A
+  1%|          | 27/2892 [00:19<34:54,  1.37it/s][A
+  1%|          | 28/2892 [00:20<34:53,  1.37it/s][A
+  1%|          | 29/2892 [00:21<34:51,  1.37it/s][A
+  1%|          | 30/2892 [00:22<34:49,  1.37it/s][A
+  1%|          | 31/2892 [00:22<34:47,  1.37it/s][A
+  1%|          | 32/2892 [00:23<34:50,  1.37it/s][A
+  1%|          | 33/2892 [00:24<34:49,  1.37it/s][A
+  1%|          | 34/2892 [00:25<34:51,  1.37it/s][A
+  1%|          | 35/2892 [00:25<34:48,  1.37it/s][A
+  1%|          | 36/2892 [00:26<34:47,  1.37it/s][A
+  1%|▏         | 37/2892 [00:27<34:50,  1.37it/s][A
+  1%|▏         | 38/2892 [00:28<34:50,  1.37it/s][A
+  1%|▏         | 39/2892 [00:28<34:52,  1.36it/s][A
+  1%|▏         | 40/2892 [00:29<34:51,  1.36it/s][A
+  1%|▏         | 41/2892 [00:30<34:47,  1.37it/s][A
+  1%|▏         | 42/2892 [00:30<34:42,  1.37it/s][A
+  1%|▏         | 43/2892 [00:31<34:40,  1.37it/s][A
+  2%|▏         | 44/2892 [00:32<34:39,  1.37it/s][A
+  2%|▏         | 45/2892 [00:33<34:41,  1.37it/s][A
+  2%|▏         | 46/2892 [00:33<34:42,  1.37it/s][A
+  2%|▏         | 47/2892 [00:34<34:40,  1.37it/s][A
+  2%|▏         | 48/2892 [00:35<34:38,  1.37it/s][A
+  2%|▏         | 49/2892 [00:36<34:40,  1.37it/s][A
+  2%|▏         | 50/2892 [00:36<34:40,  1.37it/s][A
+  2%|▏         | 51/2892 [00:37<34:35,  1.37it/s][A
+  2%|▏         | 52/2892 [00:38<34:31,  1.37it/s][A
+  2%|▏         | 53/2892 [00:38<34:33,  1.37it/s][A
+  2%|▏         | 54/2892 [00:39<34:32,  1.37it/s][A
+  2%|▏         | 55/2892 [00:40<34:33,  1.37it/s][A
+  2%|▏         | 56/2892 [00:41<34:30,  1.37it/s][A
+  2%|▏         | 57/2892 [00:41<34:30,  1.37it/s][A
+  2%|▏         | 58/2892 [00:42<34:27,  1.37it/s][A
+  2%|▏         | 59/2892 [00:43<34:27,  1.37it/s][A
+  2%|▏         | 60/2892 [00:44<34:29,  1.37it/s][A
+  2%|▏         | 61/2892 [00:44<34:30,  1.37it/s][A
+  2%|▏         | 62/2892 [00:45<34:28,  1.37it/s][A
+  2%|▏         | 63/2892 [00:46<34:27,  1.37it/s][A
+  2%|▏         | 64/2892 [00:47<34:24,  1.37it/s][A
+  2%|▏         | 65/2892 [00:47<34:27,  1.37it/s][A
+  2%|▏         | 66/2892 [00:48<34:27,  1.37it/s][A
+  2%|▏         | 67/2892 [00:49<34:26,  1.37it/s][A
+  2%|▏         | 68/2892 [00:49<34:29,  1.36it/s][A
+  2%|▏         | 69/2892 [00:50<34:24,  1.37it/s][A
+  2%|▏         | 70/2892 [00:51<34:26,  1.37it/s][A
+  2%|▏         | 71/2892 [00:52<34:25,  1.37it/s][A
+  2%|▏         | 72/2892 [00:52<34:20,  1.37it/s][A
+  3%|▎         | 73/2892 [00:53<34:17,  1.37it/s][A
+  3%|▎         | 74/2892 [00:54<34:18,  1.37it/s][A
+  3%|▎         | 75/2892 [00:55<34:16,  1.37it/s][A
+  3%|▎         | 76/2892 [00:55<34:18,  1.37it/s][A
+  3%|▎         | 77/2892 [00:56<34:18,  1.37it/s][A
+  3%|▎         | 78/2892 [00:57<34:17,  1.37it/s][A
+  3%|▎         | 79/2892 [00:57<34:20,  1.37it/s][A
+  3%|▎         | 80/2892 [00:58<34:17,  1.37it/s][A
+  3%|▎         | 81/2892 [00:59<34:16,  1.37it/s][A
+  3%|▎         | 82/2892 [01:00<34:14,  1.37it/s][A
+  3%|▎         | 83/2892 [01:00<34:15,  1.37it/s][A
+  3%|▎         | 84/2892 [01:01<34:12,  1.37it/s][A
+  3%|▎         | 85/2892 [01:02<34:15,  1.37it/s][A
+  3%|▎         | 86/2892 [01:03<34:12,  1.37it/s][A
+  3%|▎         | 87/2892 [01:03<34:15,  1.36it/s][A
+  3%|▎         | 88/2892 [01:04<34:16,  1.36it/s][A
+  3%|▎         | 89/2892 [01:05<34:15,  1.36it/s][A
+  3%|▎         | 90/2892 [01:06<34:14,  1.36it/s][A
+  3%|▎         | 91/2892 [01:06<34:10,  1.37it/s][A
+  3%|▎         | 92/2892 [01:07<34:10,  1.37it/s][A
+  3%|▎         | 93/2892 [01:08<34:08,  1.37it/s][A
+  3%|▎         | 94/2892 [01:08<34:08,  1.37it/s][A
+  3%|▎         | 95/2892 [01:09<34:06,  1.37it/s][A
+  3%|▎         | 96/2892 [01:10<34:06,  1.37it/s][A
+  3%|▎         | 97/2892 [01:11<34:06,  1.37it/s][A
+  3%|▎         | 98/2892 [01:11<34:02,  1.37it/s][A
+  3%|▎         | 99/2892 [01:12<34:03,  1.37it/s][A
+  3%|▎         | 100/2892 [01:13<34:00,  1.37it/s][A
+  3%|▎         | 101/2892 [01:14<34:00,  1.37it/s][A
+  4%|▎         | 102/2892 [01:14<33:56,  1.37it/s][A
+  4%|▎         | 103/2892 [01:15<33:51,  1.37it/s][A
+  4%|▎         | 104/2892 [01:16<33:58,  1.37it/s][A
+  4%|▎         | 105/2892 [01:17<34:00,  1.37it/s][A
+  4%|▎         | 106/2892 [01:17<34:03,  1.36it/s][A
+  4%|▎         | 107/2892 [01:18<33:58,  1.37it/s][A
+  4%|▎         | 108/2892 [01:19<33:59,  1.37it/s][A
+  4%|▍         | 109/2892 [01:19<33:55,  1.37it/s][A
+  4%|▍         | 110/2892 [01:20<33:57,  1.37it/s][A
+  4%|▍         | 111/2892 [01:21<33:55,  1.37it/s][A
+  4%|▍         | 112/2892 [01:22<33:52,  1.37it/s][A
+  4%|▍         | 113/2892 [01:22<33:49,  1.37it/s][A
+  4%|▍         | 114/2892 [01:23<33:50,  1.37it/s][A
+  4%|▍         | 115/2892 [01:24<33:50,  1.37it/s][A
+  4%|▍         | 116/2892 [01:25<33:47,  1.37it/s][A
+  4%|▍         | 117/2892 [01:25<33:47,  1.37it/s][A
+  4%|▍         | 118/2892 [01:26<33:44,  1.37it/s][A
+  4%|▍         | 119/2892 [01:27<33:42,  1.37it/s][A
+  4%|▍         | 120/2892 [01:27<33:39,  1.37it/s][A
+  4%|▍         | 121/2892 [01:28<33:41,  1.37it/s][A
+  4%|▍         | 122/2892 [01:29<33:40,  1.37it/s][A
+  4%|▍         | 123/2892 [01:30<33:44,  1.37it/s][A
+  4%|▍         | 124/2892 [01:30<33:46,  1.37it/s][A
+  4%|▍         | 125/2892 [01:31<33:46,  1.37it/s][A
+  4%|▍         | 126/2892 [01:32<33:46,  1.36it/s][A
+  4%|▍         | 127/2892 [01:33<33:44,  1.37it/s][A
+  4%|▍         | 128/2892 [01:33<33:43,  1.37it/s][A
+  4%|▍         | 129/2892 [01:34<33:45,  1.36it/s][A
+  4%|▍         | 130/2892 [01:35<33:42,  1.37it/s][A
+  5%|▍         | 131/2892 [01:36<33:42,  1.37it/s][A
+  5%|▍         | 132/2892 [01:36<33:48,  1.36it/s][A
+  5%|▍         | 133/2892 [01:37<33:41,  1.36it/s][A
+  5%|▍         | 134/2892 [01:38<33:41,  1.36it/s][A
+  5%|▍         | 135/2892 [01:38<33:43,  1.36it/s][A
+  5%|▍         | 136/2892 [01:39<33:41,  1.36it/s][A
+  5%|▍         | 137/2892 [01:40<33:41,  1.36it/s][A
+  5%|▍         | 138/2892 [01:41<33:40,  1.36it/s][A
+  5%|▍         | 139/2892 [01:41<33:44,  1.36it/s][A
+  5%|▍         | 140/2892 [01:42<33:39,  1.36it/s][A
+  5%|▍         | 141/2892 [01:43<33:48,  1.36it/s][A
+  5%|▍         | 142/2892 [01:44<33:46,  1.36it/s][A
+  5%|▍         | 143/2892 [01:44<33:43,  1.36it/s][A
+  5%|▍         | 144/2892 [01:45<33:46,  1.36it/s][A
+  5%|▌         | 145/2892 [01:46<33:43,  1.36it/s][A
+  5%|▌         | 146/2892 [01:47<33:37,  1.36it/s][A
+  5%|▌         | 147/2892 [01:47<33:31,  1.36it/s][A
+  5%|▌         | 148/2892 [01:48<33:27,  1.37it/s][A
+  5%|▌         | 149/2892 [01:49<33:26,  1.37it/s][A
+  5%|▌         | 150/2892 [01:49<33:27,  1.37it/s][A
+  5%|▌         | 151/2892 [01:50<33:22,  1.37it/s][A
+  5%|▌         | 152/2892 [01:51<33:23,  1.37it/s][A
+  5%|▌         | 153/2892 [01:52<33:27,  1.36it/s][A
+  5%|▌         | 154/2892 [01:52<33:25,  1.37it/s][A
+  5%|▌         | 155/2892 [01:53<33:24,  1.37it/s][A
+  5%|▌         | 156/2892 [01:54<33:22,  1.37it/s][A
+  5%|▌         | 157/2892 [01:55<33:23,  1.36it/s][A
+  5%|▌         | 158/2892 [01:55<33:21,  1.37it/s][A
+  5%|▌         | 159/2892 [01:56<33:18,  1.37it/s][A
+  6%|▌         | 160/2892 [01:57<33:18,  1.37it/s][A
+  6%|▌         | 161/2892 [01:58<33:12,  1.37it/s][A
+  6%|▌         | 162/2892 [01:58<33:11,  1.37it/s][A
+  6%|▌         | 163/2892 [01:59<33:15,  1.37it/s][A
+  6%|▌         | 164/2892 [02:00<33:14,  1.37it/s][A
+  6%|▌         | 165/2892 [02:00<33:11,  1.37it/s][A
+  6%|▌         | 166/2892 [02:01<33:13,  1.37it/s][A
+  6%|▌         | 167/2892 [02:02<33:15,  1.37it/s][A
+  6%|▌         | 168/2892 [02:03<33:16,  1.36it/s][A
+  6%|▌         | 169/2892 [02:03<33:13,  1.37it/s][A
+  6%|▌         | 170/2892 [02:04<33:10,  1.37it/s][A
+  6%|▌         | 171/2892 [02:05<33:06,  1.37it/s][A
+  6%|▌         | 172/2892 [02:06<33:02,  1.37it/s][A
+  6%|▌         | 173/2892 [02:06<33:05,  1.37it/s][A
+  6%|▌         | 174/2892 [02:07<33:08,  1.37it/s][A
+  6%|▌         | 175/2892 [02:08<33:06,  1.37it/s][A~/lazar_zadatak/.env/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+=== exit code 143  Tue Nov 24 09:47:31 AM CET 2026

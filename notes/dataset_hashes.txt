@@ -1,0 +1,2 @@
+d8ffa355187fdc9807d9dca77b131d471dc431255dcdf5946758d4fee083b59b  data/pusht_dataset.zip
+d507ad5fddc2f16ac18c46f656ce37f4b30a70ccb62cd4469647c4abc81bc7e3  data/cube_dataset.zip

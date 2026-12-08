@@ -1,0 +1,4 @@
+GPU: NVIDIA GB10  torch 2.14.1+cu130  tf32 matmul False  encoder_dtype bfloat16  clips_per_batch 10
+Mode A: rollout    79.4 ms per control step (10 envs), peak 1.9 GiB | precompute   1.36 s per 165-frame episode =    8.2 ms/frame, peak 2.0 GiB
+Mode B: rollout   488.0 ms per control step (10 envs), peak 2.4 GiB | precompute   8.96 s per 165-frame episode =   54.3 ms/frame, peak 2.4 GiB
+Mode B / Mode A: rollout 6.1x, precompute 6.6x

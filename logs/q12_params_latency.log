@@ -1,0 +1,12 @@
+R1_dinov2_s1: encoder 22.06M (frozen), policy 30.12M (trainable), total 52.17M; policy groups: _gpt_model 26.47M, _map_to_cbet_preds_offset 2.13M, _map_to_cbet_preds_bin 1.35M, _vqvae_model 0.17M
+  batch 1: encoder 4.0 ms, policy 3.9 ms, step 7.9 ms -> 126.6 Hz
+  batch 10: encoder 19.6 ms, policy 39.2 ms, step 58.8 ms -> 17.0 Hz
+R2_levjepa_modeA_s1: encoder 303.10M (frozen), policy 30.23M (trainable), total 333.33M; policy groups: _gpt_model 26.58M, _map_to_cbet_preds_offset 2.13M, _map_to_cbet_preds_bin 1.35M, _vqvae_model 0.17M
+  batch 1: encoder 27.1 ms, policy 3.6 ms, step 30.6 ms -> 32.6 Hz
+  batch 10: encoder 79.4 ms, policy 28.3 ms, step 107.7 ms -> 9.3 Hz
+R3_levjepa_modeB_s1: encoder 303.10M (frozen), policy 30.23M (trainable), total 333.33M; policy groups: _gpt_model 26.58M, _map_to_cbet_preds_offset 2.13M, _map_to_cbet_preds_bin 1.35M, _vqvae_model 0.17M
+  batch 1: encoder 76.1 ms, policy 3.5 ms, step 79.6 ms -> 12.6 Hz
+  batch 10: encoder 491.7 ms, policy 30.0 ms, step 521.7 ms -> 1.9 Hz
+B3b_dinolayers_mean_s1: encoder 22.06M (frozen), policy 30.12M (trainable), total 52.17M; policy groups: _gpt_model 26.47M, _map_to_cbet_preds_offset 2.13M, _map_to_cbet_preds_bin 1.35M, _vqvae_model 0.17M
+  batch 1: encoder 4.0 ms, policy 4.1 ms, step 8.1 ms -> 123.5 Hz
+  batch 10: encoder 20.0 ms, policy 38.2 ms, step 58.2 ms -> 17.2 Hz

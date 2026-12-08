@@ -1,0 +1,12 @@
+fp16 vs fp32 features through the bf16 trunk: max |pred diff| 8.7e-04 (|pred| up to 8.77), relative loss diff 5.9e-07
+T4: max |training - rollout| over t = 0..44: envs (ep0, ep1) 0.0e+00, 0.0e+00; after reset, swapped (ep1, ep0) over t = 0..22: 0.0e+00, 0.0e+00; without reset, frame 0 of the next episode differs by 7.8e+00
+T2 j=0: max |diff| per frame ['6.1e+00', '2.2e-02', '1.5e-02', '1.1e-02', '9.4e-03', '7.7e-03', '6.6e-03', '5.7e-03'], cls 7.7e-02
+T2 j=3: max |diff| per frame ['0.0e+00', '0.0e+00', '0.0e+00', '6.2e+00', '8.5e-03', '7.0e-03', '6.1e-03', '5.2e-03'], cls 6.9e-02
+T2 j=7: max |diff| per frame ['0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '6.0e+00'], cls 8.1e-02
+T3: max |diff| between frames 0..k of the 16-frame clip and the clip truncated to k+1, per k: ['9.5e-07', '1.1e-06', '1.1e-06', '1.2e-06', '1.2e-06', '1.2e-06', '1.2e-06', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00'] (largest |token| 4.5)
+T2 j=0: max |diff| per frame ['3.3e+00', '2.5e+00', '1.1e+00', '8.7e-01', '9.4e-01', '6.5e-01', '8.2e-01', '6.2e-01'], cls 6.7e-02
+T2 j=3: max |diff| per frame ['0.0e+00', '0.0e+00', '0.0e+00', '3.1e+00', '1.0e+00', '1.8e+00', '4.9e-01', '3.0e-01'], cls 5.3e-02
+T2 j=7: max |diff| per frame ['0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '2.4e+00'], cls 3.4e-02
+T3: max |diff| between frames 0..k of the 16-frame clip and the clip truncated to k+1, per k: ['1.0e-04', '5.1e-05', '4.6e-05', '5.7e-05', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '5.3e-05', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00', '0.0e+00'] (largest |token| 26.0)
+T5: 33 windows from episodes [0, 1] (2 padded at an episode start), max |obs_true - obs_false| = 0.0e+00; actions and goals identical
+36 passed, 2 warnings in 210.97s (0:03:30)
