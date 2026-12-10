@@ -23,6 +23,7 @@ Branch `levjepa-integration` integrates [LeVJEPA-1.5-Large](https://huggingface.
 | Every run, one row each | [`results.csv`](results.csv) (copy of `results/results.csv`) |
 | Tables, learning curves, run metadata | `results/summary.md`, `results/runs.json`, `results/*.png` |
 | Failure videos (Q13) and contact sheets | `results/failure_videos/`, `results/failure_sheets/` |
+| Success videos (one per run and seed, from the headline unbiased evaluation) | `results/success_videos/<run>/unbiased_success_ep<k>.mp4` (`ep<k>` = reset seed 100000+k) |
 | Diagnostics D1-D3 (json + figures) | `results/diagnostics_bf16/`, `results/diagnostics_fp32/` |
 | Checkpoint and dataset hashes, HF commits | `notes/checkpoint_hashes.txt`, `notes/dataset_hashes.txt`, `notes/hf_commits.txt` |
 | Logs of every run, evaluation, test and benchmark | `logs/` (the three queue logs, which repeat the run logs, as `.log.gz`) |
